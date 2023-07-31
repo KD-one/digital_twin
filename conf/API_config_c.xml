@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+	<Config>
+		<API name = "highFreq">
+			<Type>1</Type>
+			<Num>2</Num>
+			<task>update.str</task>
+			<machine_id>machine_id.int</machine_id>
+			<machine>machine_name.str</machine>
+			<machine_type>machine_type.str</machine_type>
+			<time>redis_time.str</time>(年月日时分秒, 2022-08-01 20:58:23.110569)
+			<load>redis_load.float</load>(百分之, %)
+			<speed>redis_speed.float</speed>(转每分钟, rpm)
+			<x_pos>redis_posx.float</x_pos>(毫米, mm)
+			<y_pos>redis_posy.float</y_pos>(毫米, mm)
+			<z_pos>redis_posz.float</z_pos>(毫米, mm)
+			<a_pos>redis_posa.float</a_pos>(度, deg)
+			<b_pos>redis_posb.float</b_pos>(度, deg)
+			<c_pos>redis_posc.float</c_pos>(度, deg)
+			<tool_compensation>redis_toolcom.float</tool_compensation>(毫米, mm)
+			<x_vib>redis_xvib.float</x_vib>(米每二次方秒, m2/s)
+			<y_vib>redis_yvib.float</y_vib>(米每二次方秒, m2/s)
+			<z_vib>redis_zvib.float</z_vib>(米每二次方秒, m2/s)
+			<force>redis_force.float</force>(牛, N)
+			<torque>redis_torque.float</torque>(牛米, N·m)
+			<bending>redis_bending.float</bending>(牛米, N·m)
+			<line>redis_ncline.int</line>(行, 无单位)
+			<status>redis_status.str</status>(状态, RUNNING/IDLE/PAUSING)
+			<tool>redis_toolnum.str</tool>(刀号, 无单位)
+			<name>redis_proname.str</name>(程序名, 无单位)
+			<feed_rate>redis_feedrate.float</feed_rate>(进给修调率, 无单位)
+		</API>
+	</Config>
