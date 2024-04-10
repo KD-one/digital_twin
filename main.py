@@ -28,8 +28,8 @@ class ProcessManager:
         # }
         # """
 
-        self.process_list: List[dict[str, Any]] = []
-        self.is_checkout_alive = True
+        self.process_list: List[dict[str, Any]] = []  # 存储进程信息的字典
+        self.is_checkout_alive = True   # 检查是否存活
 
         self.target = "target"
         self.args = "args"
@@ -96,15 +96,16 @@ class ProcessManager:
 
 
 if __name__ == "__main__":
-    freeze_support()
     # high_freq_server = Process(target=high_freq, name="High_Freq_Server", daemon=True)
     # offline_server = OfflineServer()
     # offline_server.is_alive()
     # offline_server.start()
     # high_freq_server.start()
 
+    freeze_support()
+
     process_manager = ProcessManager()
-    # process_manager.registry(target=HighFreq, args={})
+    process_manager.registry(target=HighFreq, args={})
     process_manager.registry(target=OfflineServer, args={})
 
     process_manager.start()

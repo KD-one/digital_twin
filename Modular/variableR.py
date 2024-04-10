@@ -1,6 +1,9 @@
+from __future__ import unicode_literals
+
 import pandas as pd
 from lib.Config.config import GUI_BOTTOM_BAR, GUI_SETTING
 from lib.Interface.redis_api import publish_message
+
 
 # from main import CHANNEL
 # 找到软件系统根目录
@@ -46,7 +49,6 @@ def VariableRDownload(path: str, variable: str) -> None:
     df.to_csv(path, mode="w", sep=",", index=False, header=True)
     data_log = {"command": "update", "text": "R变量修改成功！"}
     publish_message(GUI_BOTTOM_BAR, str(data_log))
-
 
 # VariableRUpload("C:\\IMS_Turning_Double\\Channel_1\\IMS\\01_Layer_Capture\\Siemens840D\\Write\\redis_to_cnc.csv")
 # VariableRDownload("C:\\IMS_Turning_Double\\Channel_1\\IMS\\01_Layer_Capture\\Siemens840D\\Write\\redis_to_cnc.csv",453)

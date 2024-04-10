@@ -1,3 +1,4 @@
+"""配置文件解析模块"""
 import configparser
 import os
 
@@ -33,20 +34,22 @@ CONFIG_MYSQL = {
 }
 
 # 机床加工数据文件储存地址
-CONFIG_FOLDER = conf.get("path", "machine_status")
+# CONFIG_FOLDER = conf.get("path", "machine_status")
 
 # 通讯通道定义
-GUI_BOTTOM_BAR = conf.get("channel", "gui_bottom_bar")
-GUI_TOP_BAR = conf.get("channel", "gui_top_bar")
-GUI_STREAM_GRAPH = conf.get("channel", "gui_stream_graph")
-GUI_SETTING = conf.get("channel", "gui_setting")
-ONLINE_OPERATION = conf.get("channel", "online_operation")
+# GUI_BOTTOM_BAR = conf.get("channel", "gui_bottom_bar")
+# GUI_SETTING = conf.get("channel", "gui_setting")
+# ONLINE_OPERATION = conf.get("channel", "online_operation")
 HIGH_FREQ = conf.get("channel", "high_freq")
 LOW_FREQ = conf.get("channel", "low_freq")
-DEMAND_RECEIVE = conf.get("channel", "demand_receive")
+# DEMAND_RECEIVE = conf.get("channel", "demand_receive")
 STATIC_INFO = conf.get("channel", "static_info")
 OFFLINE_OPERATION = conf.get("channel", "offline_operation")
-CAPTURE_OPERATION = conf.get("channel", "capture_operation")
+# CAPTURE_OPERATION = conf.get("channel", "capture_operation")
+
+# 配置文件定义
+MACHINE_CONFIG = conf.get("xml", "machine_config")
+API_CONFIG = conf.get("xml", "api_config")
 
 # 程序模式定义
 BATCH_TIMES = conf.get("mode", "batch_times")
