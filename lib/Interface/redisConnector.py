@@ -1,6 +1,7 @@
 """redis相关"""
 
 import json
+import time
 from xml.dom.minidom import parse
 
 import redis
@@ -8,6 +9,7 @@ from lib.utils import CloudError, status_list
 from loguru import logger
 
 from ..Config.config import API_CONFIG, MACHINE_CONFIG, get_conf_file
+
 
 # 找到软件系统根目录
 # ROOT_FOLDER = "IMS"  # 根文件夹
@@ -55,7 +57,11 @@ class RedisConnector:
             redis_host = basic.getElementsByTagName("redis_host")[0].childNodes[0].data
             redis_port = basic.getElementsByTagName("redis_port")[0].childNodes[0].data
             redis_db = basic.getElementsByTagName("redis_db")[0].childNodes[0].data
-            redis_password = basic.getElementsByTagName("redis_password")[0].childNodes[0].data
+            # 尝试获取redis_password，如果没有则赋值为None
+            try:
+                redis_password = basic.getElementsByTagName("redis_password")[0].childNodes[0].data
+            except IndexError:
+                redis_password = None
             redis_id = str(basic.getElementsByTagName("id")[0].childNodes[0].data)
 
             try:
@@ -105,7 +111,8 @@ class RedisConnector:
                                             # logger.debug("检测到状态")
                                         if key != "task":
                                             try:
-                                                redis_key = redis_dict.getElementsByTagName(text_key)[0].childNodes[0].data
+                                                redis_key = redis_dict.getElementsByTagName(text_key)[0].childNodes[
+                                                    0].data
                                                 value = r.get(redis_key)
                                                 # print("redis_key = ", redis_key)
                                                 # print("value = ", value)
@@ -121,14 +128,17 @@ class RedisConnector:
                                             except IndexError as e:
                                                 # logger.exception(e)
 
-                                                value = str(redis_static_dict.getElementsByTagName(text_key)[0].childNodes[0].data)
+                                                value = str(
+                                                    redis_static_dict.getElementsByTagName(text_key)[0].childNodes[
+                                                        0].data)
                                                 value = eval(str(text_type) + "('" + (value) + "')")
                                             except redis.RedisError as e:
                                                 logger.exception(e)
                                                 # logger.debug(type(value))
                                             if status_flag:
                                                 try:
-                                                    value = eval(str(text_type) + "('" + (status_list[str(value)]) + "')")
+                                                    value = eval(
+                                                        str(text_type) + "('" + (status_list[str(value)]) + "')")
                                                 except CloudError:
                                                     # logger.exception(e)
                                                     value = "shutdown"
@@ -153,11 +163,14 @@ class RedisConnector:
                     logger.exception(e)
                     r = None
                 if mode == "1day":
-                    j = {"id": str(id), "task": "TimeSelect", "args": {"start_time": "2022/06/01 12:12:12", "end_time": "2022/06/02 12:12:12"}}
+                    j = {"id": str(id), "task": "TimeSelect",
+                         "args": {"start_time": "2022/06/01 12:12:12", "end_time": "2022/06/02 12:12:12"}}
                 elif mode == "7day":
-                    j = {"id": str(id), "task": "TimeSelect", "args": {"start_time": "2022/06/01 12:12:12", "end_time": "2022/06/08 12:12:12"}}
+                    j = {"id": str(id), "task": "TimeSelect",
+                         "args": {"start_time": "2022/06/01 12:12:12", "end_time": "2022/06/08 12:12:12"}}
                 elif mode == "30day":
-                    j = {"id": str(id), "task": "TimeSelect", "args": {"start_time": "2022/06/01 12:12:12", "end_time": "2022/07/01 12:12:12"}}
+                    j = {"id": str(id), "task": "TimeSelect",
+                         "args": {"start_time": "2022/06/01 12:12:12", "end_time": "2022/07/01 12:12:12"}}
                 r.publish("demand_send", json.dumps(j))
 
     def redisReadStatus(self):
@@ -167,7 +180,8 @@ class RedisConnector:
         for i in range(self.machine_num):
             try:
                 # print(self.redis_cursor[i])
-                data.append(int(self.redis_cursor[i].get((self.machine[i]).getElementsByTagName("redis_status")[0].childNodes[0].data)))
+                data.append(int(self.redis_cursor[i].get(
+                    (self.machine[i]).getElementsByTagName("redis_status")[0].childNodes[0].data)))
             except CloudError:
                 data.append(100)
         return data
@@ -178,7 +192,8 @@ class RedisConnector:
         data = []
         for i in range(self.machine_num):
             try:
-                data.append(float(self.redis_cursor[i].get((self.machine[i]).getElementsByTagName("redis_load")[0].childNodes[0].data)))
+                data.append(float(self.redis_cursor[i].get(
+                    (self.machine[i]).getElementsByTagName("redis_load")[0].childNodes[0].data)))
             except CloudError:
                 data.append(float(0))
         return data
@@ -189,7 +204,8 @@ class RedisConnector:
         data = []
         for i in range(self.machine_num):
             try:
-                data.append(str(self.redis_cursor[i].get((self.machine[i]).getElementsByTagName("redis_proname")[0].childNodes[0].data)))
+                data.append(str(self.redis_cursor[i].get(
+                    (self.machine[i]).getElementsByTagName("redis_proname")[0].childNodes[0].data)))
             except CloudError:
                 data.append(str(0))
         return data
@@ -200,7 +216,8 @@ class RedisConnector:
         data = []
         for i in range(self.machine_num):
             try:
-                data.append(float(self.redis_cursor[i].get((self.machine[i]).getElementsByTagName("redis_speed")[0].childNodes[0].data)))
+                data.append(float(self.redis_cursor[i].get(
+                    (self.machine[i]).getElementsByTagName("redis_speed")[0].childNodes[0].data)))
             except CloudError:
                 data.append(float(0))
         return data
@@ -214,7 +231,8 @@ class RedisConnector:
                 if (self.machine[i]).getElementsByTagName("redis_posx")[0].childNodes[0].data == "0":
                     data.append(str(0))
                 else:
-                    data.append(str(self.redis_cursor[i].get((self.machine[i]).getElementsByTagName("redis_posx")[0].childNodes[0].data).decode("utf-8")))
+                    data.append(str(self.redis_cursor[i].get(
+                        (self.machine[i]).getElementsByTagName("redis_posx")[0].childNodes[0].data).decode("utf-8")))
             except CloudError:
                 data.append(str(0))
         return data
@@ -230,7 +248,9 @@ class RedisConnector:
                 else:
                     data.append(
                         str(
-                            self.redis_cursor[i].get((self.machine[i]).getElementsByTagName("redis_posy")[0].childNodes[0].data).decode("utf-8"),
+                            self.redis_cursor[i].get(
+                                (self.machine[i]).getElementsByTagName("redis_posy")[0].childNodes[0].data).decode(
+                                "utf-8"),
                         ),
                     )
             except CloudError:
@@ -247,7 +267,8 @@ class RedisConnector:
                 if (self.machine[i]).getElementsByTagName("redis_posz")[0].childNodes[0].data == "0":
                     data.append(str(0))
                 else:
-                    data.append(str(self.redis_cursor[i].get((self.machine[i]).getElementsByTagName("redis_posz")[0].childNodes[0].data).decode("utf-8")))
+                    data.append(str(self.redis_cursor[i].get(
+                        (self.machine[i]).getElementsByTagName("redis_posz")[0].childNodes[0].data).decode("utf-8")))
             except CloudError:
                 data.append(str(0))
         return data
@@ -260,8 +281,10 @@ class RedisConnector:
             try:
                 if (self.machine[i]).getElementsByTagName("redis_posa")[0].childNodes[0].data == "0":
                     data.append(str(0))
-                elif self.redis_cursor[i].get((self.machine[i]).getElementsByTagName("redis_posa")[0].childNodes[0].data):
-                    data.append(str(self.redis_cursor[i].get((self.machine[i]).getElementsByTagName("redis_posa")[0].childNodes[0].data).decode("utf-8")))
+                elif self.redis_cursor[i].get(
+                        (self.machine[i]).getElementsByTagName("redis_posa")[0].childNodes[0].data):
+                    data.append(str(self.redis_cursor[i].get(
+                        (self.machine[i]).getElementsByTagName("redis_posa")[0].childNodes[0].data).decode("utf-8")))
 
                 else:
                     data.append(str(0))
@@ -278,8 +301,10 @@ class RedisConnector:
             try:
                 if (self.machine[i]).getElementsByTagName("redis_posb")[0].childNodes[0].data == "0":
                     data.append(str(0))
-                elif self.redis_cursor[i].get((self.machine[i]).getElementsByTagName("redis_posb")[0].childNodes[0].data):
-                    data.append(str(self.redis_cursor[i].get((self.machine[i]).getElementsByTagName("redis_posb")[0].childNodes[0].data).decode("utf-8")))
+                elif self.redis_cursor[i].get(
+                        (self.machine[i]).getElementsByTagName("redis_posb")[0].childNodes[0].data):
+                    data.append(str(self.redis_cursor[i].get(
+                        (self.machine[i]).getElementsByTagName("redis_posb")[0].childNodes[0].data).decode("utf-8")))
                 else:
                     data.append(str(0))
             except CloudError:
@@ -296,10 +321,13 @@ class RedisConnector:
             try:
                 if (self.machine[i]).getElementsByTagName("redis_posc")[0].childNodes[0].data == "0":
                     data.append(str(0))
-                elif self.redis_cursor[i].get((self.machine[i]).getElementsByTagName("redis_posc")[0].childNodes[0].data):
+                elif self.redis_cursor[i].get(
+                        (self.machine[i]).getElementsByTagName("redis_posc")[0].childNodes[0].data):
                     data.append(
                         str(
-                            self.redis_cursor[i].get((self.machine[i]).getElementsByTagName("redis_posc")[0].childNodes[0].data).decode("utf-8"),
+                            self.redis_cursor[i].get(
+                                (self.machine[i]).getElementsByTagName("redis_posc")[0].childNodes[0].data).decode(
+                                "utf-8"),
                         )
                     )
                 else:

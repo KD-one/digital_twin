@@ -11,7 +11,7 @@ import os
 
 cwd = os.getcwd()
 path_conf = os.path.abspath(os.path.join(cwd, "config.ini"))
-
+# print(path_conf)
 conf = configparser.ConfigParser()  # 配置读取类实例化
 conf.read(path_conf, encoding="utf8")  # 读取.ini文件
 
@@ -40,6 +40,10 @@ CONFIG_MYSQL = {
 # GUI_BOTTOM_BAR = conf.get("channel", "gui_bottom_bar")
 # GUI_SETTING = conf.get("channel", "gui_setting")
 # ONLINE_OPERATION = conf.get("channel", "online_operation")
+GUI_BOTTOM_BAR = conf.get('channel', 'gui_bottom_bar')
+GUI_TOP_BAR = conf.get('channel', 'gui_top_bar')
+GUI_STREAM_GRAPH = conf.get('channel', 'gui_stream_graph')
+GUI_SETTING = conf.get('channel', 'gui_setting')
 HIGH_FREQ = conf.get("channel", "high_freq")
 LOW_FREQ = conf.get("channel", "low_freq")
 # DEMAND_RECEIVE = conf.get("channel", "demand_receive")
@@ -50,6 +54,12 @@ OFFLINE_OPERATION = conf.get("channel", "offline_operation")
 # 配置文件定义
 MACHINE_CONFIG = conf.get("xml", "machine_config")
 API_CONFIG = conf.get("xml", "api_config")
+# OPCUA_CONFIG = {
+#     "host": conf.get("cnc_opc", "host"),
+#     "port": conf.getint("cnc_opc", "port"),
+#     "username": conf.get("cnc_opc", "username"),
+#     "password": conf.get("cnc_opc", "password"),
+# }
 
 # 程序模式定义
 BATCH_TIMES = conf.get("mode", "batch_times")

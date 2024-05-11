@@ -7,6 +7,7 @@ import mysql.connector
 
 from ..Config.config import MACHINE_CONFIG, get_conf_file
 
+
 # 找到软件系统根目录
 # ROOT_FOLDER = "IMS"  # 根文件夹
 # DEPEND_FOLDER = "99_Layer_Depend"  # 依赖文件夹
@@ -47,13 +48,13 @@ class MysqlConnector:
             # print("传入机床id为", str(machine_index))
 
             machine_id = basic.getElementsByTagName("id")[0].childNodes[0].data
-            host = basic.getElementsByTagName("mysql_host")[0].childNodes[0].data
-            port = basic.getElementsByTagName("mysql_port")[0].childNodes[0].data
-            user = basic.getElementsByTagName("mysql_user")[0].childNodes[0].data
-            password = basic.getElementsByTagName("mysql_password")[0].childNodes[0].data
-            database = basic.getElementsByTagName("dbname_monitor")[0].childNodes[0].data
-
             if str(machine_id) == str(machine_index):
+                host = basic.getElementsByTagName("mysql_host")[0].childNodes[0].data
+                port = basic.getElementsByTagName("mysql_port")[0].childNodes[0].data
+                user = basic.getElementsByTagName("mysql_user")[0].childNodes[0].data
+                password = basic.getElementsByTagName("mysql_password")[0].childNodes[0].data
+                database = basic.getElementsByTagName("dbname_monitor")[0].childNodes[0].data
+
                 # logger.debug(f"开始连接数据库{host}")
                 con_program = mysql.connector.connect(
                     host=host,
@@ -108,10 +109,10 @@ class MysqlConnector:
 
 
 def select_from_single_machine(
-    machine_index: int,
-    table_name: str,
-    column_name: List[str],
-    where: str = "",
+        machine_index: int,
+        table_name: str,
+        column_name: List[str],
+        where: str = "",
 ):
     """
     执行MySQL数据库的SELECT操作，从数据库中取出满足条件的项目
@@ -129,7 +130,7 @@ def select_from_single_machine(
         con = connector.con
         # 合成SQL语句
         sql = "select " + connector.list_to_str(column_name) + " from " + table_name
-        if where:  # 若存在判断条件，则对sql语句增加相应条件
+        if where != "" and where.split("=", 1)[1] is not None:  # 若存在判断条件，则对sql语句增加相应条件
             sql = sql + " where " + where
         # 执行SQL语句
         # print(sql)N

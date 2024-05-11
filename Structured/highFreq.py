@@ -3,22 +3,24 @@
 实时从redis中获取每个机床中的运行数据
 传递数字孪生
 """
-
+import datetime
 import json
 import os
-from multiprocessing import Process, Pool, cpu_count
+from multiprocessing import Process, Pool, cpu_count, Lock
 from typing import Any, Dict
 from xml.dom.minidom import Document, parse
+
+import pandas as pd
 from loguru import logger
 import math
 from functools import partial
 
 from lib.Config.config import HIGH_FREQ, MACHINE_CONFIG, get_conf_file
 from lib.Interface.mysqlConnector import select_from_single_machine
+from lib.Interface.opcConnector import opcReadMachine, get_tool_compensation_to_opc
 from lib.Interface.redis_api import publish_message
-from lib.Interface.redisConnector import RedisConnector
+# from lib.Interface.redisConnector import RedisConnector
 from lib.utils.xml import get_tag_value
-
 
 # 找到软件系统根目录
 # ROOT_FOLDER = "IMS"  # 根文件夹
@@ -28,13 +30,17 @@ from lib.utils.xml import get_tag_value
 # path_root = pathlib.Path().joinpath(*path_part[0 : path_part.index(ROOT_FOLDER) + 1])  # 找到根文件夹路径
 # path_depend = path_root.joinpath(DEPEND_FOLDER)  # 找到配置文件绝对路径
 # sys.path.append(str(path_depend))
+cwd = os.getcwd()
+config_opc = pd.read_csv(os.path.join(cwd, "conf", "opc_to_redis.csv"))[["Node", "Key", "Type"]]
+# 互斥锁，防止多进程同时访问互斥资源
+lock = Lock()
 
 
 class HighFreq(Process):
     """获取高频数据进程"""
 
     def __init__(self) -> None:
-        super().__init__(daemon=False, name="Hight Freq")
+        super().__init__(daemon=False, name="High Freq")
 
     # @logger.catch
     # def run(self):
@@ -70,17 +76,45 @@ class HighFreq(Process):
             machines: 配置文件Machine标签对象
             connector: Redis连接器实例
         """
-        connector = RedisConnector()
-        print("PID:", os.getpid())
-        for i in range(*machine_index_range):
-            machine_id = machines[i].getElementsByTagName("id")[0].childNodes[0].data
-            temp_dict = {"task": "update"}
-            data = connector.get_data_from_single_machine(machine_id)
-            data = HighFreq.__set_axis_bias(machines[i], data)
-            data = HighFreq._get_tool_compensation(machine_id, data)
-            temp_dict.update(data)
-            j = json.dumps(temp_dict, ensure_ascii=False)
-            publish_message(HIGH_FREQ, j)
+        while True:
+            # connector = RedisConnector()
+            # print("PID:", os.getpid())
+            for i in range(*machine_index_range):
+                machine_id = machines[i].getElementsByTagName("id")[0].childNodes[0].data
+                machine_name = get_tag_value(machines[i], ["Static", "machine_name"])
+                machine_type = get_tag_value(machines[i], ["Static", "machine_type"])
+                timestamp = datetime.datetime.now().strftime(
+                    "%Y-%m-%d %H:%M:%S.%f")
+
+                temp_dict = {"task": "update", "machine_id": int(machine_id), "machine": str(machine_name),
+                             "machine_type": str(machine_type), "time": timestamp}
+
+                # data = connector.get_data_from_single_machine(machine_id)
+                host = get_tag_value(machines[i], ["Basic", "opc_host"])
+                port = get_tag_value(machines[i], ["Basic", "opc_port"])
+                username = get_tag_value(machines[i], ["Basic", "opc_username"])
+                password = get_tag_value(machines[i], ["Basic", "opc_password"])
+                # 通过互斥锁访问互斥资源
+                with lock:
+                    data = opcReadMachine(config_opc, host, port, username, password)  # 获取单个machine的opc数据
+                print('opc_data:', data)
+                data['tool'] = str(data['tool'])
+                status_list = {"5": "shutdown", "2": "pausing", "3": "running"}
+                data['status'] = status_list[str(data['status'])]
+                # data = HighFreq.__set_axis_bias(machines[i], data)  # 设置轴偏置
+                # print('轴偏转data：', data)
+
+                # 获取刀补数据 从opc节点中获取
+                with lock:
+                    data = HighFreq._get_tool_compensation(data, host, port, username, password)
+                print('刀补data：', data)
+                # data['tool_compensation'] = 123.66
+                # opc获取的进给速度data['feed_rate']为0
+
+                temp_dict.update(data)
+                j = json.dumps(temp_dict, ensure_ascii=False)
+                publish_message(HIGH_FREQ, j)
+                print('===================成功发送到redis高频通道中======================')
 
     @logger.catch
     def run(self):  # TODO:  重构
@@ -90,13 +124,14 @@ class HighFreq(Process):
         rootNode = domTree.documentElement
         machines = rootNode.getElementsByTagName("Machine")
         machine_num = len(machines)
+        # machine_num = 2
 
         # connector = RedisConnector()
         logger.info("开始获取高频数据")
 
         # 确定进程数及每个进程处理的machine数量
         num_processes = min(cpu_count(), machine_num)  # 根据机器数量和CPU核心数确定进程数
-        print(f'cpu count: {cpu_count()}')
+        # print(f'cpu count: {cpu_count()}')
         machines_per_process = math.ceil(machine_num / num_processes)  # 计算每个进程处理的机器数量
 
         actual_processes = math.ceil(machine_num / machines_per_process)  # 计算实际需要的进程数，防止因机器数量不足以分配给所有CPU核心而导致的越界问题
@@ -111,6 +146,10 @@ class HighFreq(Process):
             # 使用map并发处理各进程任务
             pool.starmap(HighFreq.process_machines,
                          [(range_tuple, machines) for range_tuple in index_ranges])
+        # 关闭输入队列，防止新的任务被提交
+        pool.close()
+        # 等待所有子进程完成
+        pool.join()
 
         logger.info("高频数据获取结束")
 
@@ -141,38 +180,68 @@ class HighFreq(Process):
             axis_bias_c,
         ]
         axis_list = ["x_pos", "y_pos", "z_pos", "a_pos", "b_pos", "c_pos"]
-
+        # print("data", data)
+        # print("axis_bias_list", axis_bias_list)
+        # print("axis_list", axis_list)
         for axis, bias in zip(axis_list, axis_bias_list):
+            # print('--------------------------------')
+            # print(axis, bias)
+            # print('--------------------------------')
             if axis in data and bias:  # TODO:  修改
                 data.update({axis: float(data[axis]) + float(bias)})
 
         return data
 
     @staticmethod
-    def _get_tool_compensation(machine_id: int, data: Dict[str, Any]):
-        """获取刀补数据"""
+    def _get_tool_compensation(data: Dict[str, Any], host, port, username, password):
+        """从opc节点获取刀补数据"""
 
         # 如果data["tool"]为空，或者不存在，则设置默认值
         if "tool" not in data:  # TODO:  修改
-            data["tool"] = ""
-
-        tool = data["tool"]
-
-        rows = select_from_single_machine(
-            machine_index=machine_id,
-            table_name="tool_mapping",
-            column_name=["tool_id", "edge_length", "edge_radius"],
-            where=f"tool_no = {tool}",
-        )
-        if rows:
-            (tool_id, edge_length, _edge_radius) = rows[0]
             data.update(
                 {
-                    "tool": tool_id,
-                    "tool_compensation": edge_length,
+                    "tool": "",
+                    "tool_compensation": "",
                 }
             )
+            return data
+
+        if data["tool"] < "1":
+            data.update(
+                {
+                    "tool_compensation": "",
+                }
+            )
+            return data
+
+        node = f"ns=2;s=/Tool/Compensation/cuttEdgeParam[u1, c{data['tool']}, 3]"
+        print("///////////////////", node)
+        tool_compensation = get_tool_compensation_to_opc(node, host, port, username, password)
+
+        data.update(
+            {
+                "tool_compensation": tool_compensation,
+            }
+        )
         return data
+
+        # tool = data["tool"]
+        #
+        # rows = select_from_single_machine(
+        #     machine_index=machine_id,
+        #     table_name="tool_mapping",
+        #     column_name=["tool_id", "edge_length", "edge_radius"],
+        #     where=f"tool_no = {tool}",
+        # )
+        # if rows:
+        #     (tool_id, edge_length, _edge_radius) = rows[0]
+        #     data.update(
+        #         {
+        #             "tool": tool_id,
+        #             "tool_compensation": edge_length,
+        #         }
+        #     )
+        # return data
 
 # def high_freq():
 #     """高频数据获取"""

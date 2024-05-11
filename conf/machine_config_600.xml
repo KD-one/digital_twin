@@ -5,25 +5,31 @@
             <id>801022</id>
             <machine_image>Pics/152.png</machine_image>
             <border_image>Pics/152-1.png</border_image>
-            <mysql_host>127.0.0.1</mysql_host>
+            <mysql_host>192.168.18.220</mysql_host>
             <mysql_port>3306</mysql_port>
             <mysql_user>root</mysql_user>
-            <mysql_password>root</mysql_password>
-            <dbname_monitor>htc</dbname_monitor>
+            <mysql_password>SJTU123456</mysql_password>
+            <dbname_monitor>power_supporting</dbname_monitor>
             <auth_plugin>mysql_native_password</auth_plugin>
-            <redis_host>192.168.110.55</redis_host>
+            <redis_host>192.168.18.220</redis_host>
             <redis_port>6379</redis_port>
             <redis_db>0</redis_db>
-            <redis_password>123456</redis_password>
+            <redis_password></redis_password>
+            <!--            <opc_host>192.168.110.55</opc_host>-->
+            <opc_host>192.168.18.45</opc_host>
+            <opc_port>4840</opc_port>
+            <opc_username>OpcUaClient</opc_username>
+            <opc_password>SUNRISE1</opc_password>
         </Basic>
         <Static>
             <machine_id>801022</machine_id>
             <text_id>0801022</text_id>
-            <machine_name>H6000卧加</machine_name>
+            <!--            <machine_name>H6000卧加</machine_name>-->
+            <machine_name>H6000</machine_name>
             <machine_type>四轴卧式加工中心</machine_type>
             <machine_nc>西门子-840D</machine_nc>
             <machine_merchant>HELLER</machine_merchant>
-            <machine_power>100</machine_power>
+            <machine_power>789</machine_power>
         </Static>
         <HighFreq>
             <redis_posx>yx_xpos</redis_posx>
@@ -59,85 +65,97 @@
         </Setting>
     </Machine>
 
-    <Machine id="801020">
-        <Basic>
-            <id>801020</id>
-            <machine_image>Pics/152.png</machine_image>
-            <border_image>Pics/152-1.png</border_image>
-            <mysql_host>127.0.0.1</mysql_host>
-            <mysql_port>3306</mysql_port>
-            <mysql_user>root</mysql_user>
-            <mysql_password>root</mysql_password>
-            <dbname_monitor>htc</dbname_monitor>
-            <auth_plugin>mysql_native_password</auth_plugin>
-            <redis_host>192.168.110.55</redis_host>
-            <redis_port>6379</redis_port>
-            <redis_db>0</redis_db>
-            <redis_password>123456</redis_password>
-        </Basic>
-        <Static>
-            <machine_id>801020</machine_id>
-            <text_id>0801020</text_id>
-            <machine_name>H8000卧加</machine_name>
-            <machine_type>四轴卧式加工中心</machine_type>
-            <machine_nc>西门子-840D</machine_nc>
-            <machine_merchant>HELLER</machine_merchant>
-            <machine_power>200</machine_power>
-        </Static>
-        <HighFreq>
-            <redis_posx>yx_xpos</redis_posx>
-            <redis_posy>yx_ypos</redis_posy>
-            <redis_posz>yx_zpos</redis_posz>
-            <redis_posa>yx_apos</redis_posa>
-            <redis_posb>yx_bpos</redis_posb>
-            <redis_posc>yx_cpos</redis_posc>
-            <redis_status>yx_state</redis_status>
-            <redis_mode>yx_mode</redis_mode>
-            <redis_ncline>yx_line</redis_ncline>
-            <redis_load>yx_load</redis_load>
-            <redis_proname>yx_name</redis_proname>
-            <redis_speed>yx_load</redis_speed>
-            <redis_toolnum>yx_toolnum</redis_toolnum>
-            <redis_time>yx_time</redis_time>
-            <redis_toolcom>yx_load</redis_toolcom>
-            <redis_xvib>yx_load</redis_xvib>
-            <redis_yvib>yx_load</redis_yvib>
-            <redis_zvib>yx_load</redis_zvib>
-            <redis_force>yx_load</redis_force>
-            <redis_torque>yx_torque</redis_torque>
-            <redis_bending>yx_load</redis_bending>
-            <redis_feedrate>yx_feedadp_1</redis_feedrate>
-        </HighFreq>
-        <Setting>
-            <axis_bias_x>0</axis_bias_x>
-            <axis_bias_y>0</axis_bias_y>
-            <axis_bias_z>0</axis_bias_z>
-            <axis_bias_a>0</axis_bias_a>
-            <axis_bias_b>0</axis_bias_b>
-            <axis_bias_c>0</axis_bias_c>
-        </Setting>
-    </Machine>
+    <!--    <Machine id="801020">-->
+    <!--        <Basic>-->
+    <!--            <id>801020</id>-->
+    <!--            <machine_image>Pics/152.png</machine_image>-->
+    <!--            <border_image>Pics/152-1.png</border_image>-->
+    <!--            <mysql_host>192.168.18.221</mysql_host>-->
+    <!--            <mysql_port>3306</mysql_port>-->
+    <!--            <mysql_user>root</mysql_user>-->
+    <!--            <mysql_password>SJTU123456</mysql_password>-->
+    <!--            <dbname_monitor>power_supporting</dbname_monitor>-->
+    <!--            <auth_plugin>mysql_native_password</auth_plugin>-->
+    <!--            <redis_host>192.168.18.221</redis_host>-->
+    <!--            <redis_port>6379</redis_port>-->
+    <!--            <redis_db>0</redis_db>-->
+    <!--            <redis_password></redis_password>-->
+    <!--            &lt;!&ndash;            <opc_host>192.168.110.55</opc_host>&ndash;&gt;-->
+    <!--            <opc_host>WangKeDong</opc_host>-->
+    <!--            <opc_port>4840</opc_port>-->
+    <!--            <opc_username>OpcUaClient</opc_username>-->
+    <!--            <opc_password>SUNRISE1</opc_password>-->
+    <!--        </Basic>-->
+    <!--        <Static>-->
+    <!--            <machine_id>801020</machine_id>-->
+    <!--            <text_id>0801020</text_id>-->
+    <!--            &lt;!&ndash;            <machine_name>H8000卧加</machine_name>&ndash;&gt;-->
+    <!--            <machine_name>6300</machine_name>-->
+    <!--            <machine_type>四轴卧式加工中心</machine_type>-->
+    <!--            <machine_nc>西门子-840D</machine_nc>-->
+    <!--            <machine_merchant>HELLER</machine_merchant>-->
+    <!--            <machine_power>200</machine_power>-->
+    <!--        </Static>-->
+    <!--        <HighFreq>-->
+    <!--            <redis_posx>yx_xpos</redis_posx>-->
+    <!--            <redis_posy>yx_ypos</redis_posy>-->
+    <!--            <redis_posz>yx_zpos</redis_posz>-->
+    <!--            <redis_posa>yx_apos</redis_posa>-->
+    <!--            <redis_posb>yx_bpos</redis_posb>-->
+    <!--            <redis_posc>yx_cpos</redis_posc>-->
+    <!--            <redis_status>yx_state</redis_status>-->
+    <!--            <redis_mode>yx_mode</redis_mode>-->
+    <!--            <redis_ncline>yx_line</redis_ncline>-->
+    <!--            <redis_load>yx_load</redis_load>-->
+    <!--            <redis_proname>yx_name</redis_proname>-->
+    <!--            <redis_speed>yx_load</redis_speed>-->
+    <!--            <redis_toolnum>yx_toolnum</redis_toolnum>-->
+    <!--            <redis_time>yx_time</redis_time>-->
+    <!--            <redis_toolcom>yx_load</redis_toolcom>-->
+    <!--            <redis_xvib>yx_load</redis_xvib>-->
+    <!--            <redis_yvib>yx_load</redis_yvib>-->
+    <!--            <redis_zvib>yx_load</redis_zvib>-->
+    <!--            <redis_force>yx_load</redis_force>-->
+    <!--            <redis_torque>yx_torque</redis_torque>-->
+    <!--            <redis_bending>yx_load</redis_bending>-->
+    <!--            <redis_feedrate>yx_feedadp_1</redis_feedrate>-->
+    <!--        </HighFreq>-->
+    <!--        <Setting>-->
+    <!--            <axis_bias_x>0.5</axis_bias_x>-->
+    <!--            <axis_bias_y>2.5</axis_bias_y>-->
+    <!--            <axis_bias_z>3.6</axis_bias_z>-->
+    <!--            <axis_bias_a>2.8</axis_bias_a>-->
+    <!--            <axis_bias_b>1.4</axis_bias_b>-->
+    <!--            <axis_bias_c>3</axis_bias_c>-->
+    <!--        </Setting>-->
+    <!--    </Machine>-->
 
     <Machine id="801015">
         <Basic>
             <id>801015</id>
             <machine_image>Pics/152.png</machine_image>
             <border_image>Pics/152-1.png</border_image>
-            <mysql_host>127.0.0.1</mysql_host>
+            <!--            <mysql_host>192.168.18.222</mysql_host>-->
+            <mysql_host>192.168.18.220</mysql_host>
             <mysql_port>3306</mysql_port>
             <mysql_user>root</mysql_user>
-            <mysql_password>root</mysql_password>
-            <dbname_monitor>htc</dbname_monitor>
+            <mysql_password>SJTU123456</mysql_password>
+            <dbname_monitor>power_supporting</dbname_monitor>
             <auth_plugin>mysql_native_password</auth_plugin>
-            <redis_host>192.168.110.55</redis_host>
+            <!--            <redis_host>192.168.18.222</redis_host>-->
+            <redis_host>192.168.18.220</redis_host>
             <redis_port>6379</redis_port>
             <redis_db>0</redis_db>
-            <redis_password>123456</redis_password>
+            <redis_password></redis_password>
+            <opc_host>192.168.18.46</opc_host>
+            <opc_port>4840</opc_port>
+            <opc_username>OpcUaClient</opc_username>
+            <opc_password>SUNRISE1</opc_password>
         </Basic>
         <Static>
             <machine_id>801015</machine_id>
             <text_id>0801015</text_id>
-            <machine_name>NHM6300卧加</machine_name>
+            <machine_name>H8000</machine_name>
             <machine_type>四轴卧式加工中心</machine_type>
             <machine_nc>Fanuc-840D</machine_nc>
             <machine_merchant>DOOSAN</machine_merchant>

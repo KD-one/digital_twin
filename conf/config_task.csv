@@ -22,3 +22,8 @@ ask_for_machine_OEE,Modular.lowFreqFresh,UpdMachineOEE
 set_machine_tool,Modular.staticInfo,UpdMachineTool
 set_machine_product,Modular.staticInfo,UpdMachineProduct
 set_machine_info,Modular.staticInfo,UpdMachineInfo
+save_R,Modular.variableR,VariableRDownload
+load_R,Modular.variableR,VariableRUpload
+delete_adp,Modular.deleteAdp,DeleteAdp
+delete_program,Modular.deletePro,DeleteProgram
+data_export,Modular.dataExport,DataExport

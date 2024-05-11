@@ -13,6 +13,7 @@ from Structured.offlineServer import OfflineServer
 
 cwd = os.getcwd()
 os.environ["cwd"] = cwd
+# 初始化日志
 init()
 
 
@@ -29,7 +30,7 @@ class ProcessManager:
         # """
 
         self.process_list: List[dict[str, Any]] = []  # 存储进程信息的字典
-        self.is_checkout_alive = True   # 检查是否存活
+        self.is_checkout_alive = True  # 检查是否存活
 
         self.target = "target"
         self.args = "args"
@@ -105,7 +106,7 @@ if __name__ == "__main__":
     freeze_support()
 
     process_manager = ProcessManager()
-    process_manager.registry(target=HighFreq, args={})
+    # process_manager.registry(target=HighFreq, args={})
     process_manager.registry(target=OfflineServer, args={})
 
     process_manager.start()

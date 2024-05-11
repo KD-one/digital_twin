@@ -18,6 +18,8 @@ from lib.Config.config import OFFLINE_OPERATION
 from lib.Interface.redis_api import subscribe_channel
 from lib.utils import CloudError
 
+# from Modular import UpdMachineTool, UpdMachineProduct
+
 # 找到软件系统根目录
 # ROOT_FOLDER = "IMS"  # 根文件夹
 # DEPEND_FOLDER = "99_Layer_Depend"  # 依赖文件夹
@@ -39,7 +41,7 @@ MACHINE_ID = "machine_id"
 DEFAULT_MACHINE_KEY = "global"
 
 """Run Setting"""
-INTERVAL = 0.05
+INTERVAL = 0.1
 
 
 class TaskRegister:
@@ -62,7 +64,7 @@ class TaskRegister:
     def __checkout_task(self, task: str, machine_id: str):
         """
         检查任务是否存在
-        @return True: 任务存在； False: 人物不存在
+        @return True: 任务存在； False: 任务不存在
         """
 
         info = self.__task_map.get(machine_id)
@@ -150,13 +152,13 @@ class OfflineServer(Process):
 
         while True:
             item = sub.parse_response()
-            print(item)
+            # print(item)
             if item[TYPE] == "message":  # 使用pubsub.parse_response()方法，解析的消息的格式是一个列表，包含三个元素：['message', 'channel', data]
                 # 若接收到message，则解析
                 str1 = item[DATA]
                 try:
                     data = ujson.loads(str1)
-                    print(f'json data: {data}')
+                    # print(f'json data: {data}')
                     self.__tasks.register_with_thread(data[TASK], data[ARGS],  # TODO：修改为多线程注册任务
                                                       self.task_queue)  # 离线服务传输数据格式必须为task，args两个键。除task外其他参数全部放入args中
 
@@ -223,7 +225,7 @@ class OfflineServer(Process):
                 # print(f'{imp}')
                 module = imp.split(".")[-1]
                 fun = row["function"]
-                dd = __import__(imp, fromlist=[module])  # 动态导入指定0路径下的模块，并通过 fromlist 参数确保可以访问到模块下的对象
+                dd = __import__(imp, fromlist=[module])  # 动态导入指定路径下的模块，并通过 fromlist 参数确保可以访问到模块下的对象
                 target_function = getattr(dd, fun, None)  # 从导入的模块中获取对应函数的引用
                 print(f'获取{target_function.__name__}函数引用成功')
                 function_mapping[row["task"]] = target_function
@@ -233,7 +235,6 @@ class OfflineServer(Process):
 
     def task_factory(self, task: Tuple[str, dict]):  # TODO：重构 从function_mapping中取函数
         """动态载入离线方法, 并执行"""
-
         _task = task[0]
         _args = task[1]
         if _task not in self.function_mapping:
@@ -243,11 +244,9 @@ class OfflineServer(Process):
         try:
             target_function(**_args)
             # loguru.logger.info(f"{fun}执行成功")
-            print(f"{target_function.__name__}执行成功")
+            print(f"{target_function.__module__}.{target_function.__name__}执行成功")
         except CloudError as e:
             logger.error(f"{target_function.__name__}执行失败")
             logger.exception(e)
         finally:
             self.__tasks.unregister_with_thread(_task, _args)
-
-        print(f"---------------{target_function}, {target_function.__name__}, {target_function.__module__}")
