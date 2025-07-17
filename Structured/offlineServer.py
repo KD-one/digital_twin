@@ -4,10 +4,11 @@
 """
 import importlib
 import os
+import threading
 import time
 from collections import deque
 from multiprocessing import Process
-from queue import Queue
+# from queue import Queue
 from threading import Thread
 from typing import Any, Dict, Tuple
 from loguru import logger
@@ -16,7 +17,8 @@ import ujson
 
 from lib.Config.config import OFFLINE_OPERATION
 from lib.Interface.redis_api import subscribe_channel
-from lib.utils import CloudError
+# from lib.utils import CloudError
+from redis.exceptions import TimeoutError, RedisError
 
 # from Modular import UpdMachineTool, UpdMachineProduct
 
@@ -41,8 +43,27 @@ MACHINE_ID = "machine_id"
 DEFAULT_MACHINE_KEY = "global"
 
 """Run Setting"""
-INTERVAL = 0.1
+INTERVAL = 0.05
 
+
+def clear_deque(data_queue):
+    """
+    定时判断任务队列是否需要清空，并在完成后重新安排下一次清空任务。
+    """
+    lock = threading.Lock()
+    with lock:
+        print("任务队列已满，开始清空")
+        try:
+            data_queue.clear()
+            print("任务队列已清空")
+        except Exception as e:
+            logger.error(f"清空deque时发生错误: {e}")
+
+    # 重新安排下一次定时清空
+    # try:
+    #     threading.Timer(interval, clear_deque, args=[data_queue,interval]).start()
+    # except Exception as e:
+    #     logger.error(f"重新安排定时清空任务时发生错误: {e}")
 
 class TaskRegister:
     """
@@ -93,7 +114,7 @@ class TaskRegister:
             # 任务不存在, 注册
             self.__task_map.update({machine_id: {task: 1}})
             task_queue.appendleft((task, arguments))
-            print(f"任务 {task} 注册成功")
+            # print(f"任务 {task} 注册成功")
 
     # def register(self, task: str, arguments: Dict[str, Any], result_queue: Queue):  # 有循环遍历操作，性能影响较大
     #     """注册任务"""
@@ -133,13 +154,14 @@ class OfflineServer(Process):
     def __init__(self) -> None:
         super().__init__(name="CloudOfflineServer", group=None, daemon=True)
         self.lock = True
-        self.task_queue = deque(maxlen=100)
+        self.task_queue = deque(maxlen=500)
         self.__tasks = TaskRegister()
         # path = os.path.abspath(os.path.dirname(__file__))  # 获取当前脚本绝对路径
         cwd = os.getcwd()
         self.config_task = pd.read_csv(os.path.join(cwd, "conf", "config_task.csv"))
         # 预加载函数映射
         self.function_mapping = self._preload_functions()
+        # clear_deque(self.task_queue)
 
     @logger.catch
     def run(self) -> None:
@@ -159,8 +181,9 @@ class OfflineServer(Process):
                 try:
                     data = ujson.loads(str1)
                     # print(f'json data: {data}')
-                    self.__tasks.register_with_thread(data[TASK], data[ARGS],  # TODO：修改为多线程注册任务
-                                                      self.task_queue)  # 离线服务传输数据格式必须为task，args两个键。除task外其他参数全部放入args中
+
+                    self.__tasks.register(data[TASK], data[ARGS],  # TODO：修改为多线程注册任务
+                                          self.task_queue)  # 离线服务传输数据格式必须为task，args两个键。除task外其他参数全部放入args中
 
                     # 将此处逻辑移至register函数中
                     # if task_existed:
@@ -179,8 +202,12 @@ class OfflineServer(Process):
             # 工作部分
             try:
                 if self.task_queue:
-                    task = self.task_queue.pop()
-                    self.task_factory(task)
+                    print("离线任务队列长度：", len(self.task_queue))
+                    if len(self.task_queue) > 400:
+                        clear_deque(self.task_queue)
+                    else:
+                        task = self.task_queue.pop()
+                        self.task_factory(task)
             except Exception as e:
                 logger.exception(e)
 
@@ -242,11 +269,14 @@ class OfflineServer(Process):
             return
         target_function = self.function_mapping[_task]
         try:
+            # start = time.time()
             target_function(**_args)
+#             end = time.time()
+#             print(f"{target_function.__name__}函数执行时长： ", end - start)
             # loguru.logger.info(f"{fun}执行成功")
             print(f"{target_function.__module__}.{target_function.__name__}执行成功")
-        except CloudError as e:
+        except (TimeoutError, RedisError) as e:
             logger.error(f"{target_function.__name__}执行失败")
             logger.exception(e)
         finally:
-            self.__tasks.unregister_with_thread(_task, _args)
+            self.__tasks.unregister(_task, _args)  # TODO： 修改为多线程

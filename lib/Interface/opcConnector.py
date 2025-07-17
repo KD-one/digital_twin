@@ -33,7 +33,7 @@ def opcReadMachine(df, host, port, username, password):
         key = item["Key"]
 
         val = opc_request.get_value(node_id)
-        print(f"opcReadMachine_node_id: {node_id} value= {val}")
+        # print(f"opcReadMachine_node_id: {node_id} value= {val}")
         if val:
             temp_dict[key] = val
         else:
@@ -46,10 +46,10 @@ def opcReadMachine(df, host, port, username, password):
     # temp_dict["yx_time"] = str(yx_time)
 
     time_cost = end_time - start_time
-    print(f"**************opcReadMachine: 读取时间, 耗时: {time_cost}")
+    # print(f"**************opcReadMachine: 读取时间, 耗时: {time_cost}")
 
     if time_cost < INTERVAL:
-        print(f"**************opcReadMachine: 读取时间过长, 耗时: {time_cost}")
+        # print(f"**************opcReadMachine: 读取时间过长, 耗时: {time_cost}")
         time.sleep(INTERVAL - time_cost)
     return temp_dict
 

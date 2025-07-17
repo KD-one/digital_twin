@@ -103,39 +103,45 @@ from .lowFreqFresh import TOOL
 #     "机床体检评分": [[1, 2, 3, 4, 5, 6, 7, 8, 9], [100, 100, 100, 100, 100, 100, 100, 100, 100]],
 # }
 machine_specifications = pd.read_csv(os.path.join('conf', 'mock_machine_specifications.csv'))
-machine_basic_information = machine_specifications.iloc[0, :6].to_dict()
-# print(machine_basic_information)
-
-machine_constraints = machine_specifications.iloc[0, 6:9].to_dict()
-# print(machine_constraints)
-
-machine_tool_magazine = machine_specifications.iloc[0, 9:14].to_dict()
-# print(machine_tool_magazine)
-
-machine_cool = machine_specifications.iloc[0, 14:17].to_dict()
-# print(machine_cool)
-
-machine_precision = machine_specifications.iloc[0, 17:22].to_dict()
-# print(machine_precision)
-
-machine_power = {"主轴功率曲线": []}
-machine_power_curve = machine_specifications["主轴功率曲线"].tolist()[1:]
-point = [i for i in range(1, len(machine_power_curve) + 1)]
-machine_power["主轴功率曲线"] = [point, machine_power_curve]
-# print(machine_power)
-
-machine_torque = {"主轴扭矩曲线": []}
-machine_torque_curve = machine_specifications["主轴扭矩曲线"].tolist()[1:]
-point = [i for i in range(1, len(machine_torque_curve) + 1)]
-machine_torque["主轴扭矩曲线"] = [point, machine_torque_curve]
-# print(machine_torque)
-
-machine_health = {"机床体检评分": []}
-machine_health_curve = machine_specifications["机床体检评分"].tolist()[1:]
-point = ["2022-06-01", "2022-06-02", "2022-06-03", "2022-06-04", "2022-06-05", "2022-06-06", "2022-06-07", "2022-06-08",
-         "2022-06-09"]
-machine_health["机床体检评分"] = [point, machine_health_curve]
-# print(machine_health)
+# machine_data = machine_specifications[machine_specifications['id'] == 801022]
+# # print("1: ", machine_data)
+# # 确保只有一条记录匹配machine_id（假设ID唯一）
+# machine_data = machine_data.iloc[0]
+# # print("2: ", machine_data)
+# machine_basic_information = machine_specifications.iloc[0, 1:7].to_dict()
+# # print(machine_basic_information)
+#
+# machine_constraints = machine_specifications.iloc[0, 7:10].to_dict()
+# # print(machine_constraints)
+#
+# machine_tool_magazine = machine_specifications.iloc[0, 10:15].to_dict()
+# # print(machine_tool_magazine)
+#
+# machine_cool = machine_specifications.iloc[0, 15:18].to_dict()
+# # print(machine_cool)
+#
+# machine_precision = machine_specifications.iloc[0, 18:23].to_dict()
+# # print(machine_precision)
+#
+# machine_power = {"主轴功率曲线": []}
+# machine_power_curve = machine_specifications["主轴功率曲线"].tolist()[1:]
+# point = [i for i in range(1, len(machine_power_curve) + 1)]
+# machine_power["主轴功率曲线"] = [point, machine_power_curve]
+# # print(machine_power)
+#
+# machine_torque = {"主轴扭矩曲线": []}
+# machine_torque_curve = machine_specifications["主轴扭矩曲线"].tolist()[1:]
+# point = [i for i in range(1, len(machine_torque_curve) + 1)]
+# machine_torque["主轴扭矩曲线"] = [point, machine_torque_curve]
+# # print(machine_torque)
+#
+# machine_health = {"机床体检评分": []}
+# machine_health_curve = machine_specifications["机床体检评分"].tolist()[1:]
+# # point = ["2022-06-01", "2022-06-02", "2022-06-03", "2022-06-04", "2022-06-05", "2022-06-06", "2022-06-07", "2022-06-08",
+# #          "2022-06-09"]
+# point = machine_specifications["机床体检日期"].tolist()[1:]
+# machine_health["机床体检评分"] = [point, machine_health_curve]
+# # print(machine_health)
 
 ### 默认图形库
 # pie_list = [  # False
@@ -192,7 +198,7 @@ machine_health["机床体检评分"] = [point, machine_health_curve]
 # product_id_list = ["091123", "324242", "324423"]  # False
 # product_id_list = [  # TODO: 想要获取"091123"，获取到"91123"，会自动将前导0去除
 #     [str(value) for value in row]
-#     for row in pd.read_csv(os.path.join('conf', 'mock_product_id_list.csv')).values.tolist()
+#     for row in pd.read_csv(os.path.join('conf', 'mock_product.csv')).values.tolist()
 # ]
 # print(product_id_list)
 
@@ -226,14 +232,28 @@ machine_health["机床体检评分"] = [point, machine_health_curve]
 #         "blade_number": 8,
 #     },
 # }
-# df_tools = pd.read_csv(os.path.join('conf', 'mock_tool_info.csv'))
-# # 构建 tool_info 字典
-# tool_info = {
-#     tool_id: {"type": tool_type, "blade_number": blade_number}
-#     for tool_id, tool_type, blade_number in zip(
-#         df_tools["id"], df_tools["type"], df_tools["blade_number"]
-#     )
-# }
+# machine_data = machine_specifications[machine_specifications['id'] == 801015]
+# machine_data = machine_data.iloc[0]
+#
+# machine_basic_information = machine_data[['主轴接口', '支持轴数', '数控系统', '主轴最大转速', '额定功率', '入厂时间']].to_dict()
+# print(machine_basic_information)
+# machine_constraints = machine_data[['最大工件直径', '最大工件高度', '最大工件重量']].to_dict()
+# print(machine_constraints)
+# machine_tool_magazine = machine_data[['刀库类型', '刀库容量', '刀位允许直径', '刀位最大承重', '刀位允许长度']].to_dict()
+# print(machine_tool_magazine)
+# machine_cool = machine_data[['支持冷却类型', '支持冷却液类型', '内冷却压力']].to_dict()
+# print(machine_cool)
+# machine_precision = machine_data[['定位精度', '重复定位精度', '反向差值', '回转定位精度', '回转重复定位精度']].to_dict()
+# print(machine_precision)
+
+df_tools = pd.read_csv(os.path.join('conf', 'mock_tool_info.csv'))
+# 构建 tool_info 字典
+tool_info = {
+    tool_id: {"type": tool_type, "blade_number": blade_number}
+    for tool_id, tool_type, blade_number in zip(
+        df_tools["id"], df_tools["type"], df_tools["blade_number"]
+    )
+}
 
 # 临时工件信息
 # workpiece: Dict[str, Dict[str, str]] = {
@@ -298,12 +318,22 @@ machine_health["机床体检评分"] = [point, machine_health_curve]
 #         df_workpiece["product_remain"]
 #     )
 # }
-
+# print(workpiece)
 machines_config = get_conf_file(MACHINE_CONFIG)
 domTree = parse(machines_config)
 rootNode = domTree.documentElement
 machine = rootNode.getElementsByTagName("Machine")
 
+df_workpiece = pd.read_csv(os.path.join('conf', 'mock_workpiece.csv'))
+# 构建 workpiece 字典
+workpiece = {
+    str(product): {"product_id": product_id, "finished_number": finished_number,
+                   "product_remain": product_remain}
+    for product, product_id, finished_number, product_remain in zip(
+        df_workpiece["product"], df_workpiece["product_id"], df_workpiece["finished_number"],
+        df_workpiece["product_remain"]
+    )
+}
 
 # def UpdMachineTool(tool: str) -> None:
 #     """
@@ -317,35 +347,36 @@ machine = rootNode.getElementsByTagName("Machine")
 #     temp_dict["task"] = str("update_machine_tool")
 #     temp_dict["tool"] = str(tool)
 #     detail = ""
+
+# for i in machine:
+#     machine_id = i.getElementsByTagName("id")[0].childNodes[0].data
+#     rows = select_from_single_machine(
+#         machine_index=machine_id,
+#         table_name="tool_mapping",
+#         column_name=["edge_length", "edge_radius"],
+#         where=f"tool_id = '{tool}'",
+#     )
+#     if rows:
+#         edge_length, edge_radius = rows[0]
+#         detail = f"{detail};刀补长度: {edge_length};刀补半径: {edge_radius}"
+#         break
+
+# ti = tool_info.get(tool)
+# if ti:
+#     tool_type = ti.get("type")
+#     blade_number = ti.get("blade_number")
+#     if tool_type:
+#         detail = str(tool_type)
+#     if blade_number:
+#         detail = f"{detail};刃数: {blade_number}"
 #
-#     # for i in machine:
-#     #     machine_id = i.getElementsByTagName("id")[0].childNodes[0].data
-#     #     rows = select_from_single_machine(
-#     #         machine_index=machine_id,
-#     #         table_name="tool_mapping",
-#     #         column_name=["edge_length", "edge_radius"],
-#     #         where=f"tool_id = '{tool}'",
-#     #     )
-#     #     if rows:
-#     #         edge_length, edge_radius = rows[0]
-#     #         detail = f"{detail};刀补长度: {edge_length};刀补半径: {edge_radius}"
-#     #         break
+# temp_dict["tool_merchant"] = str("sandvik")
+# temp_dict["tool_remain"] = detail
 #
-#     ti = tool_info.get(tool)
-#     if ti:
-#         tool_type = ti.get("type")
-#         # blade_number = ti.get("blade_number")
-#         if tool_type:
-#             detail = str(tool_type)
-#         # if not blade_number:
-#         #     detail = f"{detail};刃数: {blade_number}"
-#
-#     temp_dict["tool_merchant"] = str("sandvik")
-#     temp_dict["tool_remain"] = detail
-#
-#     j = json.dumps(temp_dict, ensure_ascii=False)
-#     publish_message(STATIC_INFO, j)
-#
+# j = json.dumps(temp_dict, ensure_ascii=False)
+# publish_message(STATIC_INFO, j)
+
+
 #
 # def UpdMachineProduct(product: str) -> None:
 #     """
@@ -401,6 +432,7 @@ machine = rootNode.getElementsByTagName("Machine")
 
 # 4-3
 
+# 函数为点击触发（点击进入机床）
 def UpdMachineTool(tool: str) -> None:
     temp_dict = {}
     temp_dict["task"] = str("update_machine_tool")
@@ -411,41 +443,128 @@ def UpdMachineTool(tool: str) -> None:
             temp_dict["tool"] = TOOL["tool"]
         else:
             temp_dict["tool"] = "暂无"
-    print("tool<TOOL: ", temp_dict["tool"])
+
+    detail = "暂无"
+    ti = tool_info.get(tool)
+    if ti:
+        tool_type = ti.get("type")
+        blade_number = ti.get("blade_number")
+        if tool_type:
+            detail = str(tool_type)
+        if blade_number:
+            detail = f"{detail};刃数: {blade_number}"
+    temp_dict["tool_remain"] = str(detail)
     temp_dict["tool_merchant"] = str("sandvik")
-    temp_dict["tool_remain"] = str("保留信息")
     j = json.dumps(temp_dict, ensure_ascii=False)
+    print("updMachineTool   ",j)
     publish_message(STATIC_INFO, j)
 
 
-def UpdMachineProduct(product: str) -> None:
+# 函数为点击触发（点击进入机床）
+def UpdMachineProduct(product: str, machine_id: str) -> None:
     temp_dict = {}
     temp_dict["task"] = str("update_machine_product")
     if product == "":
         temp_dict["product"] = "暂无"
+        temp_dict["product_id"] = "暂无"
+        temp_dict["finished_number"] = 0
+        temp_dict["product_remain"] = "暂无"
     else:
-        temp_dict["product"] = str(product)
-    temp_dict["product_id"] = str("484646")
-    temp_dict["finished_number"] = str("213")
-    temp_dict["product_remain"] = str("保留信息")
+        temp_dict["product"] = product  # 加工零件名称
+        # temp_dict["product_id"] = str("484646")  # 加工零件型号
+        # # TODO: 根据零件名称在program表中找到end_time is not null AND 一段时间间隔内的记录 AND name == product的记录数量（成功加工的product零件数量）
+        # temp_dict["finished_number"] = str("213")  # 加工零件数
+        # temp_dict["product_remain"] = str("保留信息")
+        # temp_dict["product"] = str(workpiece[product]["product"])
+        temp_dict["product_id"] = str(workpiece[product]["product_id"])
+        temp_dict["finished_number"] = str(workpiece[product]["finished_number"])
+        temp_dict["product_remain"] = str(workpiece[product]["product_remain"])
     j = json.dumps(temp_dict, ensure_ascii=False)
-    print("/*-/*-/*-/*-/*-/")
+    print("updMachineProduct   ", j)
+    # print("================machine_id  ", machine_id)
     publish_message(STATIC_INFO, j)
 
 
 def UpdMachineInfo(machine_id: str) -> None:
+    """ 更新生产资料 """
+    # TODO: 6-17 修改函数
     temp_dict = {}
+
+    machine_data = machine_specifications[machine_specifications['id'] == machine_id]
+
+    if machine_data.empty:
+        print(f"No data found for machine_id: {machine_id}")
+        return
+
+    # 确保只有一条记录匹配machine_id（假设ID唯一）
+    machine_data = machine_data.iloc[0]
+
+    machine_basic_information = machine_data[
+        ['主轴接口(个)', '支持轴数(个)', '数控系统', '主轴最大转速(rpm)', '额定功率(w)', '入厂时间']].to_dict()
+    # print(machine_basic_information)
+
+    machine_constraints = machine_data[['最大工件直径(mm)', '最大工件高度(mm)', '最大工件重量(g)']].to_dict()
+    # print(machine_constraints)
+
+    machine_tool_magazine = machine_data[
+        ['刀库类型', '刀库容量(个)', '刀位允许直径(mm)', '刀位最大承重(g)', '刀位允许长度(mm)']].to_dict()
+    # print(machine_tool_magazine)
+
+    machine_cool = machine_data[['支持冷却类型', '支持冷却液类型', '内冷却压力(bar)']].to_dict()
+    # print(machine_cool)
+
+    machine_precision = machine_data[
+        ['定位精度(角分)', '重复定位精度(角分)', '反向差值', '回转定位精度(角分)', '回转重复定位精度(角分)']].to_dict()
+    # print(machine_precision)
+
+    # machine_power = {"主轴功率曲线": []}
+    # machine_power_curve = machine_specifications["主轴功率曲线"].tolist()[1:]
+    # point = [i for i in range(1, len(machine_power_curve) + 1)]
+    # machine_power["主轴功率曲线"] = [point, machine_power_curve]
+    # print(machine_power)}
+
+    machine_power = {"主轴功率曲线": []}
+    machine_power_curve = machine_data[
+        ['主轴功率曲线1', '主轴功率曲线2', '主轴功率曲线3', '主轴功率曲线4', '主轴功率曲线5', '主轴功率曲线6',
+         '主轴功率曲线7', '主轴功率曲线8', '主轴功率曲线9']].to_list()
+    point = [i for i in range(1, 10)]
+    machine_power["主轴功率曲线"] = [point, machine_power_curve]
+    # print("主轴功率曲线", machine_power)
+
+    # machine_torque = {"主轴扭矩曲线": []}
+    # machine_torque_curve = machine_specifications["主轴扭矩曲线"].tolist()[1:]
+    # point = [i for i in range(1, len(machine_torque_curve) + 1)]
+    # machine_torque["主轴扭矩曲线"] = [point, machine_torque_curve]
+    # # print(machine_torque)
+
+    machine_torque = {"主轴扭矩曲线": []}
+    machine_torque_curve = machine_data[
+        ['主轴扭矩曲线1', '主轴扭矩曲线2', '主轴扭矩曲线3', '主轴扭矩曲线4', '主轴扭矩曲线5', '主轴扭矩曲线6',
+         '主轴扭矩曲线7', '主轴扭矩曲线8', '主轴扭矩曲线9']].to_list()
+    point = [i for i in range(1, 10)]
+    machine_torque["主轴扭矩曲线"] = [point, machine_torque_curve]
+    # print("主轴扭矩曲线", machine_torque)
+
+    # machine_health = {"机床体检评分": []}
+    # machine_health_curve = machine_specifications["机床体检评分"].tolist()[-9:]
+    # # point = ["2022-06-01", "2022-06-02", "2022-06-03", "2022-06-04", "2022-06-05", "2022-06-06", "2022-06-07", "2022-06-08",
+    # #          "2022-06-09"]
+    # point = machine_specifications["机床体检日期"].tolist()[-9:]
+    # machine_health["机床体检评分"] = [point, machine_health_curve]
+    # # print(machine_health)
+
     temp_dict["task"] = str("update_machine_information")
     temp_dict["machine_id"] = str(machine_id)
-    temp_dict["machine_basic_information"] = dict(machine_basic_information)
-    temp_dict["machine_constraints"] = dict(machine_constraints)
-    temp_dict["machine_tool_magazine"] = dict(machine_tool_magazine)
-    temp_dict["machine_cool"] = dict(machine_cool)
-    temp_dict["machine_precision"] = dict(machine_precision)
-    temp_dict["machine_power"] = dict(machine_power)
-    temp_dict["machine_torque"] = dict(machine_torque)
-    temp_dict["machine_health"] = dict(machine_health)
+    temp_dict["machine_basic_information"] = dict(machine_basic_information)  # 机器基本信息
+    temp_dict["machine_constraints"] = dict(machine_constraints)  # 机器约束
+    temp_dict["machine_tool_magazine"] = dict(machine_tool_magazine)  # 机器刀具库
+    temp_dict["machine_cool"] = dict(machine_cool)  # 机器冷却
+    temp_dict["machine_precision"] = dict(machine_precision)  # 机器精度
+    temp_dict["machine_power"] = dict(machine_power)  # 机器功率
+    temp_dict["machine_torque"] = dict(machine_torque)  # 机器扭矩
+    # temp_dict["machine_health"] = dict(machine_health)  # 健康状态
     j = json.dumps(temp_dict, ensure_ascii=False)
+    # print("生产资料： ", j)
     publish_message(STATIC_INFO, j)
 
 
@@ -551,7 +670,7 @@ def to_csv():
     #
     # # 写入product_id_list.csv
     # df_product_id_list = pd.DataFrame({'product_id': product_id_list})
-    # df_product_id_list.to_csv(path + 'mock_product_id_list.csv', index=False)
+    # df_product_id_list.to_csv(path + 'mock_product.csv', index=False)
     #
     # # 写入tool_info.csv
     # df_tool_info = pd.DataFrame(tool_info).T
@@ -568,19 +687,34 @@ def to_csv():
     # 给定的数据
     data = [
         {
-            "day-4hour": ["200.0", "100.0", "200.0", "343.0", "250.0", "112.0"],
-            "week-1day": ["200.0", "100.0", "200.0", "343.0", "250.0", "112.0", "100.0"],
-            "month-5day": ["200.0", "100.0", "200.0", "343.0", "250.0", "112.0"],
+            "day-4hour": [["243.0", "123.0", "780.0", "398.0", "240.0", "113.0"],
+                          ["670.0", "300.6", "500.0", "300.0", "230.0", "145.0"]],
+            "week-1day": [["243.0", "123.0", "780.0", "398.0", "240.0", "113.0", "124.9"],
+                          ["670.0", "300.0", "500.0", "300.0", "230.0", "145.0", "124.9"]],
+            "month-5day": [["243.0", "123.0", "780.0", "398.0", "240.0", "113.0"],
+                           ["670.0", "300.0", "500.0", "300.0", "230.0", "145.0"]],
         },
         {
-            "day-4hour": ["125.3", "563.3", "85.3", "343.0", "250.0", "112.0"],
-            "week-1day": ["200.0", "223.6", "365.3", "343.0", "250.0", "112.0", "100.0"],
-            "month-5day": ["200.0", "36.9", "200.0", "343.0", "169.3", "112.0"],
+            "day-4hour": [["234.0", "123.0", "780.0", "278.0", "240.0", "563.0"],
+                          ["567.0", "300.6", "345.0", "279.0", "230.0", "89.0"]],
+            "week-1day": [["243.0", "123.0", "780.0", "398.63", "240.0", "113.67", "124.9"],
+                          ["346.0", "300.0", "500.0", "764.0", "230.0", "145.0", "124.9"]],
+            "month-5day": [["243.0", "123.0", "349.0", "398.0", "167.0", "196.0"],
+                           ["670.0", "300.0", "279.0", "300.0", "368.0", "198.0"]],
         },
     ]
 
+    flat_data = []
+    for entry in data:
+        for day_4hour, week_1day, month_5day in zip(entry['day-4hour'], entry['week-1day'], entry['month-5day']):
+            for i in range(len(day_4hour)):
+                row = {'day-4hour': day_4hour[i],
+                       'week-1day': week_1day[i],
+                       'month-5day': month_5day[i]}
+                flat_data.append(row)
+
     # 创建DataFrame
-    df = pd.DataFrame(data)
+    df = pd.DataFrame(flat_data)
 
     # 将DataFrame写入CSV文件
-    df.to_csv(path + 'mock_carbon.csv', index=False)
+    df.to_csv('mock_Electricity_consumption.csv', index=False)

@@ -13,7 +13,8 @@ auth_plugin = CONFIG_MYSQL["auth_plugin"]
 
 # 根据配置建立MySQL连接
 def __connect() -> mysql.connector.MySQLConnection:
-    cnx = mysql.connector.connect(host=host, port=port, user=user, password=password, database=database, auth_plugin=auth_plugin)
+    cnx = mysql.connector.connect(host=host, port=port, user=user, password=password, database=database,
+                                  auth_plugin=auth_plugin)
     return cnx
 
 
@@ -39,6 +40,36 @@ def __list_set_str(lst: List[str]) -> str:
     for i in lst:
         result = result + str(i) + "=%s,"
     return result[:-1]
+
+
+def exists_table(table_name: str) -> bool:
+    try:
+        # 建立连接
+        con = __connect()
+        # 建立指针
+        cur = con.cursor()
+        # 使用INFORMATION_SCHEMA.TABLES来查询表是否存在
+        cur.execute(
+            """
+            SELECT COUNT(*)
+            FROM information_schema.tables
+            WHERE table_schema = %s AND table_name = %s
+            """,
+            (database, table_name)
+        )
+
+        # 获取查询结果
+        result = cur.fetchone()[0]
+
+        # 如果结果大于0，则表存在
+        return result > 0
+
+    except Exception as e:
+        print(f"Error occurred: {e}")
+        return False
+    finally:
+        # 关闭游标
+        con.close()
 
 
 def select(table_name: str, column_name: List[str], where: str = "") -> List[tuple]:
@@ -79,7 +110,8 @@ def insert(table_name: str, column_name: List[str], values: Union[Tuple[Any, ...
     # 建立指针
     cur = con.cursor()
     # 合成SQL语句
-    sql = "insert into " + table_name + " (" + __list_to_str(column_name) + ") values (" + __generate_placeholder(len(column_name)) + ")"
+    sql = "insert into " + table_name + " (" + __list_to_str(column_name) + ") values (" + __generate_placeholder(
+        len(column_name)) + ")"
     # 分情况执行SQL语句
     if type(values) == tuple:  # 若values为元组，则只需写入一条记录
         cur.execute(sql, values)
@@ -133,7 +165,6 @@ def delete(table_name: str, where: str) -> None:
     con.commit()
     # 关闭连接
     con.close()
-
 
 # ---------------------------------------测试代码------------------------------------------------
 # print(select(table_name="tool", column_name=["pro_id", "number"]))

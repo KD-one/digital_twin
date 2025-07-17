@@ -24,7 +24,7 @@ Y轴进给,"ns=2;s=/Channel/MachineAxis/actFeedRate[2]",float,feed_y,1
 Z轴进给,"ns=2;s=/Channel/MachineAxis/actFeedRate[3]",float,feed_z,1
 A轴进给,"ns=2;s=/Channel/MachineAxis/actFeedRate[4]",float,feed_a,1
 B轴进给,"ns=2;s=/Channel/MachineAxis/actFeedRate[5]",float,feed_b,1
-C轴进给,"ns=2;s=/Channel/MachineAxis/actFeedRate[6]",float,feed_b,1
+C轴进给,"ns=2;s=/Channel/MachineAxis/actFeedRate[6]",float,feed_c,1
 进给电流X,"ns=2;s=/Nck/MachineAxis/aaCurr[1]",float,x_vib,1
 进给电流Y,"ns=2;s=/Nck/MachineAxis/aaCurr[2]",float,y_vib,1
 进给电流Z,"ns=2;s=/Nck/MachineAxis/aaCurr[3]",float,z_vib,1

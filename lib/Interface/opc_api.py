@@ -58,10 +58,12 @@ class OpcuaRequest:
 
         url = f"opc.tcp://{self.cnc_opcua_options.get('host')}:{self.cnc_opcua_options.get('port')}"
 
-        self.__client = Client(url)
-        self.__client.set_user(self.cnc_opcua_options.get("username"))
-        self.__client.set_password(self.cnc_opcua_options.get("password"))
-
+        try:
+            self.__client = Client(url)
+            self.__client.set_user(self.cnc_opcua_options.get("username"))
+            self.__client.set_password(self.cnc_opcua_options.get("password"))
+        except Exception as e:
+            logger.error(f"》》》》》》》》》》》》》》》》》》》》》》》opc连接时出错！！！{e}")
         self.__connect()
 
     def __connect(self):
@@ -109,11 +111,12 @@ class OpcuaRequest:
             # print("----------------读取的opc节点: ", node_id)
             if self.client is not None:
                 node = self.client.get_node(node_id)
-                print('---------------读取到的opc节点和数据: ', node, node.get_value(), '\n')
+                # print('---------------读取到的opc节点和数据: ', node, node.get_value(), '\n')
                 # print("//////////////////node: ", node)
                 return node.get_value()
         except Exception as e:
             logger.error(e)
+            print("获取opc数据失败！！！")
             self.disconnect()
 
     # TODO: 根据opc_to_redis.csv文件中Node列解析出命名空间索引和路径，获取节点

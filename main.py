@@ -11,10 +11,34 @@ from loguru import logger
 from Structured.highFreq import HighFreq
 from Structured.offlineServer import OfflineServer
 
+# from Modular.staticInfo import to_csv
+
+# to_csv()
+# 获取当前工作目录
 cwd = os.getcwd()
 os.environ["cwd"] = cwd
 # 初始化日志
 init()
+
+hosts = ['192.168.18.220', '192.168.18.221', '192.168.18.222', '192.168.18.45', '192.168.18.46']
+hostMap = {
+    "192.168.18.220": "H6000网络状态异常！",
+    "192.168.18.221": "NHM6300网络状态异常！",
+    "192.168.18.222": "H8000网络状态异常！",
+    "192.168.18.45": "192.168.18.45--opc服务器状态异常！",
+    "192.168.18.46": "192.168.18.46--opc服务器状态异常！"
+}
+
+
+def ping_host(host):
+    # response = os.system("ping -c 1 " + host)  # 在Linux/Mac上
+    # 或者
+    response = os.system("ping -n 1 " + host)  # 在Windows上
+
+    if response == 0:
+        return True
+    else:
+        return False
 
 
 class ProcessManager:
@@ -102,6 +126,10 @@ if __name__ == "__main__":
     # offline_server.is_alive()
     # offline_server.start()
     # high_freq_server.start()
+
+    # for host in hosts:
+    #     if not ping_host(host):
+    #         print(" !!! 》》》》》》》》》》》》》》》》", hostMap[host], "《《《《《《《《《《《《《《《《《")
 
     freeze_support()
 

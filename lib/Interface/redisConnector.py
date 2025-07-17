@@ -51,6 +51,7 @@ class RedisConnector:
         self.API = parse(apis_config).documentElement.getElementsByTagName("API")
         self.machine_num: int = len(self.machine)
 
+        connection_timeout = 5  # 设置连接超时时间为5秒
         for i in self.machine:
             basic = i.getElementsByTagName("Basic")[0]
 
@@ -71,6 +72,7 @@ class RedisConnector:
                         port=redis_port,
                         db=redis_db,
                         password=redis_password,
+                        socket_timeout=connection_timeout,  # 添加连接超时设置
                     )
                 )
                 self.redis_pool_index.append(redis_id)
@@ -80,7 +82,6 @@ class RedisConnector:
 
     def redisReadMachine(self, machine_index):
         """读取单个机床的所有数据, 返回一个 dict"""
-
         temp_dict = {}
         for machine in self.machine:
             if machine.getAttribute("id") == str(machine_index):
@@ -91,7 +92,7 @@ class RedisConnector:
                     # logger.debug('redis_pool_index是 ', self.redis_pool_index)
                     r = redis.Redis(connection_pool=redis_pool)
                     # logger.debug(self.redis_pool_index.index(str(machine_index)))
-                except redis.RedisError as e:
+                except (redis.RedisError, redis.TimeoutError) as e:
                     logger.error("redis连接失败! ")
                     logger.exception(e)
                     r = None
@@ -105,6 +106,7 @@ class RedisConnector:
                                         # print("nodes.firstChild.data = ", nodes.firstChild.data)
                                         text_key = str(nodes.firstChild.data).split(".", 2)[0]
                                         text_type = str(nodes.firstChild.data).split(".", 2)[1]
+                                        # print(f"key: {key}, text_key: {text_key}, text_type: {text_type}")
                                         status_flag = False
                                         if key == "status":
                                             status_flag = True
@@ -132,9 +134,12 @@ class RedisConnector:
                                                     redis_static_dict.getElementsByTagName(text_key)[0].childNodes[
                                                         0].data)
                                                 value = eval(str(text_type) + "('" + (value) + "')")
+                                            except redis.exceptions.TimeoutError as e:
+                                                logger.exception(e)
                                             except redis.RedisError as e:
                                                 logger.exception(e)
                                                 # logger.debug(type(value))
+
                                             if status_flag:
                                                 try:
                                                     value = eval(

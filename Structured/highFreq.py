@@ -6,20 +6,23 @@
 import datetime
 import json
 import os
+import time
 from multiprocessing import Process, Pool, cpu_count, Lock
 from typing import Any, Dict
 from xml.dom.minidom import Document, parse
 
 import pandas as pd
+import requests
+# from requests.adapters import HTTPAdapter
 from loguru import logger
 import math
-from functools import partial
+# from functools import partial
 
 from lib.Config.config import HIGH_FREQ, MACHINE_CONFIG, get_conf_file
-from lib.Interface.mysqlConnector import select_from_single_machine
+# from lib.Interface.mysqlConnector import select_from_single_machine
 from lib.Interface.opcConnector import opcReadMachine, get_tool_compensation_to_opc
 from lib.Interface.redis_api import publish_message
-# from lib.Interface.redisConnector import RedisConnector
+from lib.Interface.redisConnector import RedisConnector
 from lib.utils.xml import get_tag_value
 
 # 找到软件系统根目录
@@ -34,6 +37,8 @@ cwd = os.getcwd()
 config_opc = pd.read_csv(os.path.join(cwd, "conf", "opc_to_redis.csv"))[["Node", "Key", "Type"]]
 # 互斥锁，防止多进程同时访问互斥资源
 lock = Lock()
+
+# session = requests.Session()    # 创建session对象, 复用http连接
 
 
 class HighFreq(Process):
@@ -79,42 +84,45 @@ class HighFreq(Process):
         while True:
             # connector = RedisConnector()
             # print("PID:", os.getpid())
-            for i in range(*machine_index_range):
-                machine_id = machines[i].getElementsByTagName("id")[0].childNodes[0].data
-                machine_name = get_tag_value(machines[i], ["Static", "machine_name"])
-                machine_type = get_tag_value(machines[i], ["Static", "machine_type"])
-                timestamp = datetime.datetime.now().strftime(
-                    "%Y-%m-%d %H:%M:%S.%f")
-
-                temp_dict = {"task": "update", "machine_id": int(machine_id), "machine": str(machine_name),
-                             "machine_type": str(machine_type), "time": timestamp}
-
-                # data = connector.get_data_from_single_machine(machine_id)
-                host = get_tag_value(machines[i], ["Basic", "opc_host"])
-                port = get_tag_value(machines[i], ["Basic", "opc_port"])
-                username = get_tag_value(machines[i], ["Basic", "opc_username"])
-                password = get_tag_value(machines[i], ["Basic", "opc_password"])
-                # 通过互斥锁访问互斥资源
-                with lock:
-                    data = opcReadMachine(config_opc, host, port, username, password)  # 获取单个machine的opc数据
-                print('opc_data:', data)
-                data['tool'] = str(data['tool'])
-                status_list = {"5": "shutdown", "2": "pausing", "3": "running"}
-                data['status'] = status_list[str(data['status'])]
-                # data = HighFreq.__set_axis_bias(machines[i], data)  # 设置轴偏置
-                # print('轴偏转data：', data)
-
-                # 获取刀补数据 从opc节点中获取
-                with lock:
-                    data = HighFreq._get_tool_compensation(data, host, port, username, password)
-                print('刀补data：', data)
-                # data['tool_compensation'] = 123.66
-                # opc获取的进给速度data['feed_rate']为0
-
-                temp_dict.update(data)
-                j = json.dumps(temp_dict, ensure_ascii=False)
-                publish_message(HIGH_FREQ, j)
-                print('===================成功发送到redis高频通道中======================')
+            try:
+                for i in range(*machine_index_range):
+                    machine_id = machines[i].getElementsByTagName("id")[0].childNodes[0].data
+                    machine_name = get_tag_value(machines[i], ["Static", "machine_name"])
+                    # machine_type = get_tag_value(machines[i], ["Static", "machine_type"])
+                    # timestamp = datetime.datetime.now().strftime("%Y-%m-%d %H:%M:%S.%f")
+                    # print(machine_name)
+                    # temp_dict = {"task": "update", "machine_id": int(machine_id), "machine": str(machine_name),
+                    #          "machine_type": str(machine_type), "time": timestamp}
+                    if machine_name != "robot":
+                        connector = RedisConnector()
+                        tp_dict = {'task': 'update'}
+                        data = connector.get_data_from_single_machine(machine_id)
+                        tp_dict.update(data)
+                        data['status'] = 'shutdown'
+                        j = json.dumps(tp_dict, ensure_ascii=False)
+                        print('发送的数据：', j)
+                        time.sleep(0.7)
+                        publish_message(HIGH_FREQ, j)
+                    # else:
+                    #     robot_dict = {'task': 'update', 'machine_id': '801100'}
+                    #     robot_url = 'http://10.21.233.200:9080/robot/readAll/10.21.234.45'
+                    #     response = session.get(robot_url)
+                    #     if response.status_code == 200:
+                    #         data = response.json()
+                    #         if not data or not data['result']:
+                    #             continue
+                    #         # print("------data: ", data)
+                    #         tmp = {'angle': data['angle']}
+                    #         robot_dict.update(tmp)
+                    #         print('======================', robot_dict)
+                    #         j = json.dumps(robot_dict, ensure_ascii=False)
+                    #         publish_message('robot', j)
+                    #         # print(f'===================成功发送到{machine_name}的redis高频通道中======================')
+                    #         time.sleep(1)
+                    # print(f'===================成功发送到{machine_name }的redis高频通道中======================')
+            except Exception as e:
+                logger.error(f"进程运行出错5秒后重试: {e}")
+                time.sleep(5)
 
     @logger.catch
     def run(self):  # TODO:  重构
@@ -193,7 +201,7 @@ class HighFreq(Process):
         return data
 
     @staticmethod
-    def _get_tool_compensation(data: Dict[str, Any], host, port, username, password):
+    def _get_tool_compensation_from_opc(data: Dict[str, Any], host, port, username, password):
         """从opc节点获取刀补数据"""
 
         # 如果data["tool"]为空，或者不存在，则设置默认值
@@ -215,7 +223,7 @@ class HighFreq(Process):
             return data
 
         node = f"ns=2;s=/Tool/Compensation/cuttEdgeParam[u1, c{data['tool']}, 3]"
-        print("///////////////////", node)
+        # print("///////////////////", node)
         tool_compensation = get_tool_compensation_to_opc(node, host, port, username, password)
 
         data.update(

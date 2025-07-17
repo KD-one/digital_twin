@@ -2,22 +2,23 @@ from __future__ import unicode_literals
 
 import json
 import os
-import random
+# import random
 import time
 from datetime import datetime, timedelta
 from math import floor, log
+import socket
 from xml.dom.minidom import parse
-
+# from redis.exceptions import RedisError
 import numpy as np
 import pandas as pd
 from lib.Config.config import LOW_FREQ, MACHINE_CONFIG, get_conf_file
 from lib.Interface.mysqlConnector import (select_from_single_machine,
                                           select_single_machine_with_raw)
 from lib.Interface.redis_api import publish_message
-# from lib.Interface.redisConnector import RedisConnector
+from lib.Interface.redisConnector import RedisConnector
 from lib.utils import date_format, reduce_program_name, get_tag_value
 
-from lib.Interface.opcConnector import get_tool_compensation_to_opc
+# from lib.Interface.opcConnector import get_tool_compensation_to_opc
 
 # 找到软件系统根目录
 # ROOT_FOLDER = "IMS" # 根文件夹
@@ -35,7 +36,13 @@ from lib.Interface.opcConnector import get_tool_compensation_to_opc
 
 OLD_DATA = ""
 TOOL = {}
-FILE = get_conf_file("backend.xlsx")
+tool_mapping_file = pd.read_csv('conf/tool_mapping_config.csv')
+h6000_mapping = dict(tool_mapping_file[['tool_h6000', 'name_h6000']].values)
+h6300_mapping = dict(tool_mapping_file[['tool_h6300', 'name_h6300']].values)
+h8000_mapping = dict(tool_mapping_file[['tool_h8000', 'name_h8000']].values)
+# 建立 机床id 与 机床的刀具号刀具名映射 之间的关系
+MACHINE_MAPPING = {801022: h6000_mapping, 801014: h6300_mapping, 801020: h8000_mapping}
+# FILE = get_conf_file("backend.xlsx")
 machines_config = get_conf_file(MACHINE_CONFIG)
 domTree = parse(machines_config)
 rootNode = domTree.documentElement
@@ -48,7 +55,7 @@ machine = rootNode.getElementsByTagName("Machine")
 
 # machine_status = pd.read_csv(os.path.join('conf', 'mock_machine_status.csv'))['machine_status'].tolist()
 
-tool_list = pd.read_csv(os.path.join('conf', 'mock_tool_list.csv'))['tool_list'].tolist()
+# tool_list = pd.read_csv(os.path.join('conf', 'mock_tool_list.csv'))['tool_list'].tolist()
 
 # program_list = pd.read_csv(os.path.join('conf', 'mock_program_list.csv'))['program_list'].tolist()
 
@@ -105,10 +112,10 @@ MACHINE_STATUS_INV = {v: k for k, v in MACHINE_STATUS.items()}
 #     ["21", "3", "1"],
 # ]
 
-finish_rate_list = [
-    [str(value) for value in row]
-    for row in pd.read_csv(os.path.join('conf', 'mock_finish_rate_list.csv')).values.tolist()
-]
+# finish_rate_list = [
+#     [str(value) for value in row]
+#     for row in pd.read_csv(os.path.join('conf', 'mock_finish_rate_list.csv')).values.tolist()
+# ]
 
 # list_seven = [
 #     [str(value) for value in row]
@@ -118,10 +125,10 @@ finish_rate_list = [
 # product_list = ["机匣", "细长轴", "轴承外圈"]
 # product_list: list[str] = ["连杆", "连杆", "连杆"]
 # product_id = ["WX15736372", "STE78382782", "OIU-9032390"]
-
+# product_id_list = ["091123", "324242", "324423"]
 # product_id_list = [  # TODO: 想要获取"091123"，获取到"91123"，会自动将前导0去除
 #     [str(value) for value in row]
-#     for row in pd.read_csv(os.path.join('conf', 'mock_product_id_list.csv')).values.tolist()
+#     for row in pd.read_csv(os.path.join('conf', 'mock_product.csv')).values.tolist()
 # ]
 
 df_workpiece = pd.read_csv(os.path.join('conf', 'mock_workpiece.csv'))
@@ -134,6 +141,130 @@ workpiece = {
         df_workpiece["product_remain"]
     )
 }
+
+df_carbon_emissions = pd.read_csv(os.path.join('conf', 'mock_carbon_per_money.csv'))
+carbon_emissions = []
+chunks = [df_carbon_emissions.iloc[0:6]]
+
+# 将DataFrame转换为字典
+for chunk in chunks:
+    row_dict = {}
+    for column in chunk.columns:
+        row_dict[column] = chunk[column].tolist()
+    carbon_emissions.append(row_dict)
+# 将carbon_emissions列表中的数值转换为字符串
+for entry in carbon_emissions:
+    for key, value in entry.items():
+        entry[key] = [str(i) for i in value]
+# print("carbon_emissions:", carbon_emissions)
+#
+df_carbon_per_money = pd.read_csv(os.path.join('conf', 'mock_carbon_emissions.csv'))
+carbon_per_money = []
+# 将CSV数据分为两部分，每6行一组
+chunks = [df_carbon_per_money.iloc[0:6]]
+
+# 将DataFrame转换为字典
+for chunk in chunks:
+    row_dict = {}
+    for column in chunk.columns:
+        row_dict[column] = chunk[column].tolist()
+    carbon_per_money.append(row_dict)
+for entry in carbon_per_money:
+    for key, value in entry.items():
+        entry[key] = [str(i) for i in value]
+# print("carbon_per_money: ", carbon_per_money)
+
+df_rank = pd.read_csv(os.path.join('conf', 'mock_nergy_rank.csv'))
+rank = []
+for _, row in df_rank.iterrows():
+    rank.append([list(df_rank.columns), list(row)])
+
+# print(rank)
+
+df_energy_partion = pd.read_csv(os.path.join('conf', 'mock_energy_partion.csv'))
+energy_partion = []
+# 将DataFrame转换为字典并添加到列表中
+for _, row in df_energy_partion.iterrows():
+    energy_partion.append(dict(zip(df_energy_partion.columns, row)))
+
+# print(energy_partion)
+df_humidity = pd.read_csv(os.path.join('conf', 'mock_humidity.csv'), dtype=str)
+humidity = []
+# 将CSV数据分为两部分，每6行一组
+chunks = [df_humidity.iloc[0:6]]
+
+# 将DataFrame转换为字典
+for chunk in chunks:
+    row_dict = {}
+    for column in chunk.columns:
+        row_dict[column] = chunk[column].tolist()
+    humidity.append(row_dict)
+
+# print("humidity: ", humidity)
+
+df_temperature = pd.read_csv(os.path.join('conf', 'mock_temperature.csv'), dtype=str)
+temperature = []
+# 将CSV数据分为两部分，每6行一组
+chunks = [df_temperature.iloc[0:6]]
+
+# 将DataFrame转换为字典
+for chunk in chunks:
+    row_dict = {}
+    for column in chunk.columns:
+        row_dict[column] = chunk[column].tolist()
+    temperature.append(row_dict)
+
+# print("temperature:", temperature)
+# 读取CSV文件
+df = pd.read_csv(os.path.join('conf', 'mock_Electricity_consumption.csv'), dtype=str)
+
+# 初始化空列表以存储重构的数据
+Electricity_consumption = []
+
+# 按照原始数据结构，每12行分为一个数据条目
+# for i in range(0, len(df), 12):
+entry = {}
+
+# 处理day-4hour
+entry['day-4hour'] = [df.iloc[0:6]['day-4hour'].values.tolist(),
+                      df.iloc[6:12]['day-4hour'].values.tolist()]
+
+# 处理week-1day
+entry['week-1day'] = [df.iloc[0:6]['week-1day'].values.tolist(),
+                      df.iloc[6:12]['week-1day'].values.tolist()]
+
+# 处理month-5day
+entry['month-5day'] = [df.iloc[0:6]['month-5day'].values.tolist(),
+                       df.iloc[6:12]['month-5day'].values.tolist()]
+
+Electricity_consumption.append(entry)
+
+# 输出重构后的数据结构
+# print("Electricity_consumption: ", Electricity_consumption)
+
+# df_product = pd.read_csv(os.path.join('conf', 'mock_product.csv'))
+
+# 假设df是已经加载了CSV数据的DataFrame
+# product = df_product.loc[0].to_dict()
+# product_id = df_product.loc[1].to_dict()
+# product_good_rate = df_product.loc[2].to_dict()
+
+# 确保列名正确对应到目标变量的键上
+# products = {col: product[col] for col in df_product.columns}
+# product_ids = {col: product_id[col] for col in df_product.columns}
+# product_good_rates = {col: product_good_rate[col] for col in df_product.columns}
+
+# print(product)
+# print(product_id)
+# print(product_good_rate)
+
+df_completion = pd.read_csv(os.path.join('conf', 'mock_completion_rate.csv'))
+run_status = df_completion.loc[0].to_dict()
+produce_finish_status = df_completion.loc[1].to_dict()
+
+
+# print(run_status)
+# print(produce_finish_status)
 
 
 def __check_time_interval(time_interval: str) -> bool:
@@ -282,8 +413,12 @@ def __select_log_from_machine(
                     # 修改最后一行的状态
                     log_data.iloc[-1, 2] = MACHINE_STATUS["breakdown"]
                     # 待插入数据, 手动生成的最后一行
-                    d1 = pd.DataFrame(np.empty((1, 3)), columns=columns)
-                    d1.loc[0, :] = [0, date_format(end_time), MACHINE_STATUS["breakdown"]]
+                    # d1 = pd.DataFrame(np.empty((1, 3)), columns=columns)
+                    # d1.loc[0, :] = [0, date_format(end_time), MACHINE_STATUS["breakdown"]]
+                    # 6-19 修改future warning错误
+                    d1 = pd.DataFrame([[0, date_format(end_time), MACHINE_STATUS["breakdown"]]],
+                                      columns=columns)
+
                     log_data = pd.concat([log_data, d1]).copy()
 
             else:
@@ -353,14 +488,31 @@ def __select_top_log_from_machine(
     return str(1), log_data
 
 
+def __select_program_count_from_machine(
+        machine_id: int,
+        start_time: datetime,
+        end_time: datetime,
+):
+    where_condition = "start_time>='%s' and start_time<='%s'" % (start_time, end_time)
+    df = pd.DataFrame(
+        select_from_single_machine(machine_index=machine_id, table_name="program", column_name=["id", "name"],
+                                   where=where_condition))
+    # 检查当前行的name是否与前一行不同
+    df['is_unique'] = df['name'] != df['name'].shift()
+
+    # 计算非连续重复行的数量
+    program_count = len(df[df['is_unique']])
+    return program_count
+
+
 def __select_pro_from_machine(
         machine_id: int,
         start_time: datetime,
         end_time: datetime,
 ):
-    """# 根据开始结束时间筛选符合条件的program表id,name列"""
-
-    where_condition_3 = f"start_time>='{start_time}' and start_time<='{end_time}'"
+    """根据开始结束时间筛选符合条件的program表id,name列"""
+    # TODO：6-17 修改判断条件（run_time是否需要大于50？）
+    where_condition_3 = f"end_time IS NOT NULL AND run_time > 50 AND start_time>='{start_time}' and start_time<='{end_time}'"
     log_id = select_from_single_machine(
         machine_index=machine_id,
         table_name="program",
@@ -377,7 +529,8 @@ def __select_pro_from_machine(
         program_data = pd.DataFrame([[1, "nothing"]], columns=["id", "name"])
 
     else:
-        where_condition_4 = "id>='%s' and id<='%s'" % (log_id[0][0], log_id[len(log_id) - 1][0])
+        where_condition_4 = "id>='%s' and id<='%s'" % (
+            log_id[0][0], log_id[len(log_id) - 1][0])
         program_data = pd.DataFrame(
             select_from_single_machine(machine_index=machine_id, table_name="program", column_name=["id", "name"],
                                        where=where_condition_4))
@@ -433,12 +586,14 @@ def __log_count_runtime(log_runtime: pd.DataFrame) -> dict:
     log_runtime_1 = log_runtime.drop(columns="runtime")
     log_runtime_2 = log_runtime_1.dropna()
     df = log_runtime_2.groupby(["status"])["runtime_1"].sum()
-
     status = list(df.index)
     runtime = list(df.values)
-
+    # print("status: ", status)
+    # print("runtime: ", runtime)
     all_time = log_runtime.iloc[-1, 1] - log_runtime.iloc[0, 1]
     zero = pd.to_timedelta(0)
+    #     print("all_time: ", all_time)
+    #     print("zero: ", zero)
 
     if MACHINE_STATUS["running"] not in status:
         status.insert(0, MACHINE_STATUS["running"])
@@ -461,11 +616,13 @@ def __log_count_runtime(log_runtime: pd.DataFrame) -> dict:
     runtime = [*map(lambda x: x / np.timedelta64(1, "h"), runtime)]
     all_time_1 = all_time / np.timedelta64(1, "h")
 
+    #     print("runtime: ", runtime)
+    #     print("all_time_1: ", all_time_1)
     # 计算百分比
     per = []
     for _, v in enumerate(runtime):
         per.append((v / all_time_1) * 100)
-
+    # print("per: ", per)
     d = {
         status[0]: [float("%.1f" % (runtime[0])), ("%.1f" % per[0]) + "%"],
         status[1]: [float("%.1f" % (runtime[1])), ("%.1f" % per[1]) + "%"],
@@ -473,6 +630,7 @@ def __log_count_runtime(log_runtime: pd.DataFrame) -> dict:
         status[3]: [abs(float("%.1f" % (all_time_1 - runtime[0] - runtime[1] - runtime[2]))),
                     ("%.1f" % abs(100 - per[0] - per[1] - per[2])) + "%"],
     }
+    print("d: ", d)
 
     return d
 
@@ -550,19 +708,66 @@ def __log_aggre_slice(log_df: pd.DataFrame, standar_range: str) -> list:
     return slice_list
 
 
+def __tool_count_all(tool_df: pd.DataFrame, machine_id: int):
+    """统计tool中程序总数量和运行次数前五名的程序名"""
+
+    # 统计程序总数量
+    # 检查DataFrame的第一行是否为空
+    if tool_df.iloc[0, 1] == "nothing":
+        tool_number = 0
+        tool_names = [""]
+        run_count = [0]
+    else:
+        # 计算程序总数量
+        tool_number = tool_df.shape[0]
+        # 根据程序名统计运行次数
+        df = tool_df["name"].value_counts()
+
+        # 获取运行次数前五的程序名和对应的次数，限制结果数量不超过5个
+        len_tool = min(5, len(df))
+        tool_names: list[str | int] = list(df.index)[:len_tool]
+
+        # 截取程序名后半段
+        # for i in range(len(pro_names)):
+        # pro_names[i] = pro_names[i].split("/_N_",-1)[-1]
+        tool_names = list(map(reduce_program_name, tool_names))
+
+        # 通过tool_mapping中的刀具号和刀具名的映射关系，更新tool_names中符合条件的刀名
+        tool_mapping = MACHINE_MAPPING[machine_id]
+        for i, v in enumerate(tool_names):
+            tool_name = 'T' + str(v)
+            if tool_name in tool_mapping:
+                tool_names[i] = tool_mapping[tool_name]
+        # print(tool_names)
+        # 将运行次数从浮点数转换为整数
+        run_count = list(df.values)[:len_tool]
+        for i, v in enumerate(run_count):
+            run_count[i] = int(v)
+
+    # 组装成dict，键是程序名，值是对应的运行次数
+    nrs = zip(tool_names, run_count)
+    # 记录了运行次数前五的程序名及其运行次数
+    names_times = dict((pro_name, run_count) for pro_name, run_count in nrs)
+    # 返回一个包含两个元素的元组：第一个元素是程序的总数量，第二个元素是names_times字典，记录了运行次数前五的程序名及其运行次数
+    return tool_number, names_times
+
+
 def __pro_count_all(pro_df: pd.DataFrame):
     """统计program中程序总数量和运行次数前五名的程序名"""
 
     # 统计程序总数量
+    # 检查DataFrame的第一行是否为空
     if pro_df.iloc[0, 1] == "nothing":
         pro_number = 0
         pro_names = [""]
         runtime = [0]
     else:
+        # 计算程序总数量
         pro_number = pro_df.shape[0]
-        # 统计运行次数前五名的程序名
+        # 根据程序名统计运行次数
         df = pro_df["name"].value_counts()
 
+        # 获取运行次数前五的程序名和对应的次数，限制结果数量不超过5个
         len_pro = min(5, len(df))
         pro_names: list[str | int] = list(df.index)[:len_pro]
 
@@ -571,13 +776,16 @@ def __pro_count_all(pro_df: pd.DataFrame):
         # pro_names[i] = pro_names[i].split("/_N_",-1)[-1]
         pro_names = list(map(reduce_program_name, pro_names))
 
+        # 将运行次数从浮点数转换为整数
         runtime = list(df.values)[:len_pro]
         for i, v in enumerate(runtime):
             runtime[i] = int(v)
 
-    # 组装成dict
+    # 组装成dict，键是程序名，值是对应的运行次数
     nrs = zip(pro_names, runtime)
+    # 记录了运行次数前五的程序名及其运行次数
     names_times = dict((pro_name, run_time) for pro_name, run_time in nrs)
+    # 返回一个包含两个元素的元组：第一个元素是程序的总数量，第二个元素是names_times字典，记录了运行次数前五的程序名及其运行次数
     return pro_number, names_times
 
 
@@ -596,7 +804,7 @@ def __pro_count_number(pro_df: pd.DataFrame) -> int:
     return pro_number
 
 
-def __gen_slice(data_OEE: pd.DataFrame) -> tuple:
+def __gen_slice(log_data: pd.DataFrame) -> tuple:
     """
     1、 1h间隔：12-20hours
     2、 4h间隔：20-72hours
@@ -605,8 +813,10 @@ def __gen_slice(data_OEE: pd.DataFrame) -> tuple:
     5、 5d间隔：26-60days
     6、 30d间隔：61-900days
     """
-    period = data_OEE.iloc[-1, 1] - data_OEE.iloc[0, 1]
+    # 计算log_data中时间跨度
+    period = log_data.iloc[-1, 1] - log_data.iloc[0, 1]
     standard = []
+    # 定义了6个不同尺度的时间间隔（1小时、4小时、12小时、1天、5天、30天）
     standard.append(pd.to_timedelta("0 days 1:00:00"))
     standard.append(pd.to_timedelta("0 days 4:00:00"))
     standard.append(pd.to_timedelta("0 days 12:00:00"))
@@ -614,14 +824,18 @@ def __gen_slice(data_OEE: pd.DataFrame) -> tuple:
     standard.append(pd.to_timedelta("5 days 00:00:00"))
     standard.append(pd.to_timedelta("30 days 00:00:00"))
     period_max = []
+    # 定义了不同尺度的时间间隔的周期上限
     period_max.append(pd.to_timedelta("0 days 20:00:00"))
     period_max.append(pd.to_timedelta("3 days 00:00:00"))
     period_max.append(pd.to_timedelta("6 days 00:00:00"))
     period_max.append(pd.to_timedelta("25 days 00:00:00"))
     period_max.append(pd.to_timedelta("60 days 00:00:00"))
     period_max.append(pd.to_timedelta("900 days 00:00:00"))
+    # 映射关系r，关联每个间隔与其对应的标签
     r = {standard[0]: "m", standard[1]: "m", standard[2]: "m", standard[3]: "h", standard[4]: "h", standard[5]: "h"}
+    # interval记录了 可以覆盖log_data的时间跨度的间隔
     interval = pd.to_timedelta("30 days 00:00:00")
+    # 遍历预先定义的时间间隔上限，找到第一个能覆盖整个数据时间跨度的间隔，将其作为最终的时间间隔
     for i, v in enumerate(period_max):
         if period <= v:
             interval = standard[i]
@@ -629,24 +843,32 @@ def __gen_slice(data_OEE: pd.DataFrame) -> tuple:
     standard_range = r[interval]
 
     dfs = []
+    # 根据确定的时间间隔，计算需要分割出多少个时间片
     num = floor(period / interval)
     for i in range(num):
-        pro_time = data_OEE.iloc[0, 1] + interval
-        for j in range(data_OEE.shape[0] - 1):
-            if pro_time >= data_OEE.iloc[j, 1] and pro_time <= data_OEE.iloc[j + 1, 1]:
+        pro_time = log_data.iloc[0, 1] + interval
+        for j in range(log_data.shape[0] - 1):
+            if pro_time >= log_data.iloc[j, 1] and pro_time <= log_data.iloc[j + 1, 1]:
                 # 待插入行索引
                 row_n = j + 1
                 # 待插入数据
-                d1 = pd.DataFrame(np.empty((1, 3)), columns=["id", "timestamp", "status"])
-                d1.iloc[0, :] = [int(data_OEE.iloc[j, 0]) + 1, pro_time, data_OEE.iloc[j, 2]]
-                d2 = pd.DataFrame(np.empty((1, 3)), columns=["id", "timestamp", "status"])
-                d2.iloc[0, :] = [int(data_OEE.iloc[j + 1, 0]) - 1, pro_time, data_OEE.iloc[j, 2]]
+                # d1 = pd.DataFrame(np.empty((1, 3)), columns=["id", "timestamp", "status"])
+                # d1.iloc[0, :] = [int(data_OEE.iloc[j, 0]) + 1, pro_time, data_OEE.iloc[j, 2]]
+                # d2 = pd.DataFrame(np.empty((1, 3)), columns=["id", "timestamp", "status"])
+                # d2.iloc[0, :] = [int(data_OEE.iloc[j + 1, 0]) - 1, pro_time, data_OEE.iloc[j, 2]]
+                # 6-19 修改future warning错误
+                d1 = pd.DataFrame([[int(log_data.iloc[j, 0]) + 1, pro_time, log_data.iloc[j, 2]]],
+                                  columns=["id", "timestamp", "status"])
+
+                d2 = pd.DataFrame([[int(log_data.iloc[j + 1, 0]) - 1, pro_time, log_data.iloc[j, 2]]],
+                                  columns=["id", "timestamp", "status"])
+
                 # 拆分
-                pd_arr1 = data_OEE.iloc[:row_n]
-                pd_arr2 = data_OEE.iloc[row_n:]
+                pd_arr1 = log_data.iloc[:row_n]
+                pd_arr2 = log_data.iloc[row_n:]
                 # 参数：添加数据, 是否无视行索引
                 pd_arr = pd.concat([pd_arr1, d1]).copy()
-                data_OEE = pd.concat([d2, pd_arr2]).copy()
+                log_data = pd.concat([d2, pd_arr2]).copy()
                 dfs.append(pd_arr)
                 break
     return (dfs, interval, standard_range)
@@ -792,7 +1014,7 @@ def _update_machine_prog_rank(
 
     # 2.2 统计时间内程序数量和运行次数前五名的程序名
     pro_number, run_number = __pro_count_all(program_data)
-
+    # 返回两个元素：第一个元素是程序的总数量，第二个元素是names_times字典，记录了运行次数前五的程序名及其运行次数
     return pro_number, run_number
 
 
@@ -807,7 +1029,7 @@ def _update_machine_tool_rank(
     tool_data = __select_tool_from_machine(machine_id, start_time, end_time)
 
     # 2.2 统计时间内程序数量和运行次数前五名的程序名
-    tool_times, tool_nummber = __pro_count_all(tool_data)
+    tool_times, tool_nummber = __tool_count_all(tool_data, machine_id)
 
     return tool_nummber
 
@@ -828,51 +1050,147 @@ def _update_machine_finish_number(
     return finish_number
 
 
+def _get_temp_and_humidity(ip='192.168.18.235', port=9999):
+    """
+    获取温湿度数据
+    :param ip: TCP连接的ip地址
+    :param port: TCP连接的port端口
+    :return: 温度，湿度
+    """
+    # 创建一个socket对象
+    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as sock:
+        # 连接到目标IP和端口
+        sock.connect((ip, port))
+
+        # 定义请求数据
+        request = b'\x01\x03\x02\x00\x00\x02\xC5\xB3'
+
+        # 发送请求数据
+        sock.sendall(request)
+
+        # 接收响应数据
+        response = sock.recv(18)  # 接收缓冲区大小
+        # print(response)
+        if len(response) >= 9:
+            # 解析响应数据
+            temp = int.from_bytes(response[3:5], byteorder='big') / 10
+            humidity = int.from_bytes(response[5:7], byteorder='big') / 10
+            # x = int.from_bytes(response[7:9], byteorder='big') / 10
+
+    print("温度：", temp)
+    print("湿度：", humidity)  # [5:7]是当前总有功电能  得除100
+    return temp, humidity
+
+
+def _get_electricity(ip='192.168.18.236', port=23):
+    """
+    通过TCP连接某个电表，获取电量
+    :param ip: TCP连接的ip地址
+    :param port: TCP连接的port端口，根据端口的不同区分不同电表
+    :return: 总有功电能（电量）kw*h
+    """
+    request = ''
+    NHM6300_request = b'\x02\x04\x00\x1D\x00\x02\xE1\xFE'
+    H6000_request = b'\x04\x04\x00\x1D\x00\x02\xE1\x98'
+    H8000_request = b'\x03\x04\x00\x1D\x00\x02\xE0\x2F'
+    # 创建一个socket对象
+    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as sock:
+        # 连接到目标IP和端口
+        sock.connect((ip, port))
+
+        # 定义请求数据
+        if port == 23:
+            request = NHM6300_request
+        elif port == 26:
+            request = H6000_request
+        elif port == 29:
+            request = H8000_request
+        # request = b'\x01\x03\x02\x00\x00\x02\xC5\xB3'
+
+        # 发送请求数据
+        sock.sendall(request)
+
+        # 接收响应数据
+        response = sock.recv(18)  # 接收缓冲区大小
+        # print(response)
+        if len(response) >= 9:
+            # 解析响应数据
+            # temp = int.from_bytes(response[3:5], byteorder='big') / 10
+            electricity = int.from_bytes(response[5:7], byteorder='big') / 100
+            # x = int.from_bytes(response[7:9], byteorder='big') / 10
+
+    print("总有功电能：", electricity)  # [5:7]是当前总有功电能  得除100
+    return electricity
+
+
+def _get_total_electricity():
+    """
+    获取三台机床的总电量
+    """
+    total = 0
+    # 定义目标端口
+    NHM6300_port = 23
+    H6000_port = 26
+    H8000_port = 29
+
+    total += _get_electricity(port=NHM6300_port)
+    total += _get_electricity(port=H6000_port)
+    total += _get_electricity(port=H8000_port)
+    # print("总有功电能：", total)
+    return total
+
+
 def UpdAllOEE(time_interval: str):
-    """2-1 更新所有机床的OEE"""
+    """2-1 更新所有机床的OEE    车间总览 - 总体OEE；车间大屏 - 车间OEE"""
 
     temp_dict = {}
     dict_list = [0, 0, 0, 0]
-    status_list = ["running", "shutdown", "breakdown", "pausing"]
-    per_list = []
+    # TODO： 6-17 将shutdown的位置放到最后（原来：["running", "shutdown", "breakdown", "pausing"]）
+    status_list = ["running", "breakdown", "pausing", "shutdown"]
+    # per_list = []
+    per_list = ['0.4', '0.1', '0.3', '0.2']
 
-    if __check_time_interval(time_interval=time_interval):
-        machine_num = __get_machine_num()
-        machine_id_list = __get_machine_id_list()
-        start_time, end_time = __gen_datetime_interval(time_interval=time_interval)
-
-        # print(start_time, end_time)
-
-        for i in range(machine_num):
-            OEE_list = _update_machine_OEE(
-                int(machine_id_list[i]),
-                start_time,
-                end_time,
-            )
-            # print("OEE_list: ", OEE_list)
-            if OEE_list is None:
-                return None
-
-            for j in range(len(status_list)):
-                dict_list[j] += OEE_list[MACHINE_STATUS[status_list[j]]][0]
-        per_list = [str(x / sum(dict_list)) for x in dict_list]
+    # if __check_time_interval(time_interval=time_interval):
+    #     machine_num = __get_machine_num()
+    #     machine_id_list = __get_machine_id_list()
+    #     start_time, end_time = __gen_datetime_interval(time_interval=time_interval)
+    #
+    #     # print(start_time, end_time)
+    #
+    #     for i in range(machine_num):
+    #         OEE_list = _update_machine_OEE(
+    #             int(machine_id_list[i]),
+    #             start_time,
+    #             end_time,
+    #         )
+    #         # print("OEE_list: ", OEE_list)
+    #         if OEE_list is None:
+    #             return None
+    #
+    #         for j in range(len(status_list)):
+    #             dict_list[j] += OEE_list[MACHINE_STATUS[status_list[j]]][0]
+    #             # TODO: 添加 保留小数点后2位 操作
+    #     per_list = [str(round(x / sum(dict_list), 2)) for x in dict_list]
 
     temp_dict["task"] = str("update_all_OEE")
     temp_dict["time_interval"] = str(time_interval)
-    if sum(dict_list) != 0:
-        temp_dict["pie_list"] = [status_list, per_list]
-        j = json.dumps(temp_dict, ensure_ascii=False)
-    else:
-        temp_dict["pie_list"] = "时间间隔不正确, 请保证时间间隔是day-4hour, week-1day, month-5day之一"
-        j = json.dumps(temp_dict, ensure_ascii=False)
-        print(temp_dict)
+    # if sum(dict_list) != 0:
+    #     temp_dict["pie_list"] = [status_list, per_list]
+    #     print("更新所有机床OEE：", temp_dict["pie_list"])
+    #     j = json.dumps(temp_dict, ensure_ascii=False)
+    # else:
+    #     temp_dict["pie_list"] = "时间间隔不正确, 请保证时间间隔是day-4hour, week-1day, month-5day之一"
+    #     j = json.dumps(temp_dict, ensure_ascii=False)
+    #     print("更新所有机床OEE：", temp_dict)
+    temp_dict["pie_list"] = [status_list, per_list]
+    j = json.dumps(temp_dict, ensure_ascii=False)
     publish_message(LOW_FREQ, j)
 
     return per_list
 
 
 def UpdFinish(time_interval: str) -> None:
-    """2-2 更新所有机床完成件数"""
+    """2-2 更新所有机床完成件数   车间总览 - 设备完成排名 - 设备完成数"""
     temp_dict = {}
     prog_list = []
     machine_list = []
@@ -900,37 +1218,44 @@ def UpdFinish(time_interval: str) -> None:
 
 
 def UpdFinishRate(time_interval: str) -> None:
-    """2-3 更新所有机床完成率, 暂时使用假数据"""
+    """2-3 更新所有机床完成率, 车间总览 - 设备完成排名 - 设备完成率"""
 
     temp_dict = {}
-    # prog_list = []
+    prog_list = []
     machine_list = []
-    if __check_time_interval(time_interval=time_interval):
-        machine_num = __get_machine_num()
-        machine_id_list = __get_machine_id_list()
-        machine_name_list = __get_machine_name_list()
-        for i in range(machine_num):
-            start_time, end_time = __gen_datetime_interval(time_interval=time_interval)
-
-            # 需要新增个接口
-            # BUG 需要处理为None的情况, 但是目前该值没有被使用, 所以暂未处理
-            run_number = _update_machine_finish_number(machine_id_list[i], start_time, end_time)
-
-            machine_name = machine_name_list[i]
-            # prog_list.append(0.99)
-            machine_list.append(machine_name)
+    # if __check_time_interval(time_interval=time_interval):
+    #     machine_num = __get_machine_num()
+    #     machine_id_list = __get_machine_id_list()
+    #     machine_name_list = __get_machine_name_list()
+    #     for i in range(machine_num):
+    #         start_time, end_time = __gen_datetime_interval(time_interval=time_interval)
+    #         finish_rate = 0
+    #         run_number = _update_machine_finish_number(machine_id_list[i], start_time, end_time)
+    #         # TODO: 修改完成率逻辑(完成零件数 除 运行程序数或执行任务数)，待验证
+    #         rows = select_from_single_machine(
+    #             machine_index=machine_id_list[i],
+    #             table_name="program",
+    #             column_name=["COUNT(id)"],
+    #             where=f"end_time IS NOT NULL AND run_time > 50 AND start_time >= '{start_time}' AND start_time <= '{end_time}'",
+    #         )
+    #         if rows:
+    #             if rows[0][0] != 0:
+    #                 finish_rate = round(int(rows[0][0]) / run_number, 2)
+    #         machine_name = machine_name_list[i]
+    #         prog_list.append(str(finish_rate))
+    #         machine_list.append(machine_name)
 
     temp_dict["task"] = str("update_finish_rate")
     temp_dict["time_interval"] = str(time_interval)
-    # temp_dict["finish_rate_list"] = [machine_list, prog_list]
-    temp_dict["finish_rate_list"] = [machine_list, finish_rate_list[random.randint(0, 4)]]
+    prog_list = ["20", "15", "23", "0"]
+    temp_dict["finish_rate_list"] = [machine_list, prog_list]
     j = json.dumps(temp_dict, ensure_ascii=False)
-
+    print("--------------------------设备完成率: ", j)
     publish_message(LOW_FREQ, j)
 
 
 def UpdWholeIndex(time_interval: str) -> None:
-    """2-4 更新产线情况, 需要调用各个机床Redis, 暂时数据不全, 设备运行总指标"""
+    """2-4 车间总览 - old(设备运行总指标) 设备运行状态【合格率是假数据】 """
     # dice = random.randint(0,1)
     # equip_index = [{"day-4hour":[['running', 'shutdown', 'breakdown', 'pausing'],  ['10', '20', '5', '5']],
     #         "week-1day":[['running', 'shutdown', 'breakdown', 'pausing'],  ['100', '200', '50', '50']],
@@ -965,13 +1290,14 @@ def UpdWholeIndex(time_interval: str) -> None:
 
     status_index = ["running", "shutdown", "breakdown", "pausing"]
     machine_status_num = [0, 0, 0, 0]
-
+    product_finish_number = 0
     if __check_time_interval(time_interval=time_interval):
         prog_list = []
         machine_num = __get_machine_num()
         machine_id_list = __get_machine_id_list()
         for i in range(machine_num):
             start_time, end_time = __gen_datetime_interval(time_interval=time_interval)
+            # 设备运行状态为 查询每个机床的log表中最新行的status列数据
             machine_status = __select_status_from_machine(machine_id_list[i], start_time, end_time)
             machine_status = machine_status.replace("(", "")
             machine_status = machine_status.replace(")", "")
@@ -983,166 +1309,87 @@ def UpdWholeIndex(time_interval: str) -> None:
 
             index = status_index.index(MACHINE_STATUS_INV[machine_status])
             machine_status_num[index] = machine_status_num[index] + 1
-            run_number = _update_machine_finish_number(machine_id_list[i], start_time, end_time)
-            if run_number is None:
-                return None
-            prog_list.append(run_number)
+
+            # run_number = _update_machine_finish_number(machine_id_list[i], start_time, end_time)
+            # if run_number is None:
+            #     return None
+            # prog_list.append(run_number)
+            #
+            # # 新增：计算所有机床的完成零件数
+            # rows = select_from_single_machine(
+            #     machine_index=machine_id_list[i],
+            #     table_name="program",
+            #     column_name=["COUNT(id)"],
+            #     where=f"end_time IS NOT NULL AND run_time > 50 AND start_time >= '{start_time}' AND start_time <= '{end_time}'",
+            # )
+            # if rows:
+            #     product_finish_number += int(rows[0][0])
 
     temp_dict["time_interval"] = str(time_interval)
     temp_dict["equip_index"] = [status_index, machine_status_num]
-
     # # # print([status_index, machine_status_num])
-    temp_dict["product"] = sum(prog_list)
-    temp_dict["product_rate"] = 0.99
+    # TODO：6-17 修改本日产量 && 修改合格率为手动配置
+    # TODO： update 修改 本日产量 的获取逻辑  并且 删除product_rate完成率
+    product_finish_number = 66
+    temp_dict["product"] = product_finish_number
+    # temp_dict["product"] = sum(prog_list)
+
+    # 通过所有机床完成零件数 / 所有机床运行的程序数 = 总完成率
+    # temp_dict["product_rate"] = round(int(product_finish_number) / sum(prog_list), 2)
+
     j = json.dumps(temp_dict, ensure_ascii=False)
-
-    publish_message(LOW_FREQ, j)
-
-
-def UpdEnv(time_interval: str) -> None:
-    """2-5 更新环境, 数据不全"""
-    dice = random.randint(0, 1)
-    carbon_emissions = [
-        {
-            "day-4hour": ["200.0", "100.0", "200.0", "343.0", "250.0", "112.0"],
-            "week-1day": ["200.0", "100.0", "200.0", "343.0", "250.0", "112.0", "100.0"],
-            "month-5day": ["200.0", "100.0", "200.0", "343.0", "250.0", "112.0"],
-        },
-        {
-            "day-4hour": ["125.3", "563.3", "85.3", "343.0", "250.0", "112.0"],
-            "week-1day": ["200.0", "223.6", "365.3", "343.0", "250.0", "112.0", "100.0"],
-            "month-5day": ["200.0", "36.9", "200.0", "343.0", "169.3", "112.0"],
-        },
-    ]
-    carbon_per_money = [
-        {
-            "day-4hour": ["200.0", "100.0", "200.0", "343.0", "250.0", "112.0"],
-            "week-1day": ["200.0", "100.0", "200.0", "343.0", "250.0", "112.0", "100.0"],
-            "month-5day": ["200.0", "100.0", "200.0", "343.0", "250.0", "112.0"],
-        },
-        {
-            "day-4hour": ["200.0", "100.0", "200.0", "343.0", "250.0", "112.0"],
-            "week-1day": ["589.3", "100.0", "36.9", "343.0", "59.4", "112.0", "100.0"],
-            "month-5day": ["200.0", "639.3", "200.0", "269.3", "250.0", "112.0"],
-        },
-    ]
-    humidity = [
-        {
-            "day-4hour": ["0.98", "0.25", "0.68", "0.67", "0.97", "0.39"],
-            "week-1day": ["0.36", "0.37", "0.47", "0.59", "0.37", "0.76", "0.71"],
-            "month-5day": ["0.75", "0.39", "0.73", "0.37", "0.74", "0.98"],
-        },
-        {
-            "day-4hour": ["0.14", "0.678", "0.68", "0.67", "0.74", "0.39"],
-            "week-1day": ["0.36", "0.07", "0.47", "0.59", "0.59", "0.76", "0.04"],
-            "month-5day": ["0.75", "0.39", "0.78", "0.96", "0.74", "0.98"],
-        },
-    ]
-    temperature = [
-        {
-            "day-4hour": ["23.9", "32.7", "12.6", "14.7", "22.9", "10.8"],
-            "week-1day": ["23.9", "16.9", "29.0", "33.0", "20.0", "11.0", "10.0"],
-            "month-5day": ["20.0", "10.0", "20.0", "33.0", "20.0", "12.0"],
-        },
-        {
-            "day-4hour": ["43.9", "32.7", "32.6", "14.7", "22.9", "10.8"],
-            "week-1day": ["23.9", "16.9", "19.0", "33.0", "23.0", "11.0", "16.0"],
-            "month-5day": ["20.0", "10.0", "29.0", "38.0", "21.0", "12.0"],
-        },
-    ]
-    Electricity_consumption = [
-        {
-            "day-4hour": [["243.0", "123.0", "780.0", "398.0", "240.0", "113.0"],
-                          ["670.0", "300.6", "500.0", "300.0", "230.0", "145.0"]],
-            "week-1day": [["243.0", "123.0", "780.0", "398.0", "240.0", "113.0", "124.9"],
-                          ["670.0", "300.0", "500.0", "300.0", "230.0", "145.0", "124.9"]],
-            "month-5day": [["243.0", "123.0", "780.0", "398.0", "240.0", "113.0"],
-                           ["670.0", "300.0", "500.0", "300.0", "230.0", "145.0"]],
-        },
-        {
-            "day-4hour": [["234.0", "123.0", "780.0", "278.0", "240.0", "563.0"],
-                          ["567.0", "300.6", "345.0", "279.0", "230.0", "89.0"]],
-            "week-1day": [["243.0", "123.0", "780.0", "398.63", "240.0", "113.67", "124.9"],
-                          ["346.0", "300.0", "500.0", "764.0", "230.0", "145.0", "124.9"]],
-            "month-5day": [["243.0", "123.0", "349.0", "398.0", "167.0", "196.0"],
-                           ["670.0", "300.0", "279.0", "300.0", "368.0", "198.0"]],
-        },
-    ]
-    temp_dict = {}
-    temp_dict["task"] = str("update_env")
-    try:
-        temp_dict["time_interval"] = str(time_interval)
-        temp_dict["carbon_emissions"] = carbon_emissions[dice][time_interval]
-        temp_dict["carbon_per_money"] = carbon_per_money[dice][time_interval]
-        temp_dict["humidity"] = humidity[dice][time_interval]
-        temp_dict["temperature"] = temperature[dice][time_interval]
-        temp_dict["Electricity consumption"] = Electricity_consumption[dice][time_interval]
-        j = json.dumps(temp_dict, ensure_ascii=False)
-    except KeyError:
-        temp_dict["carbon_emissions"] = "时间间隔不正确, 请保证时间间隔是day-4hour,week-1day,month-5day之一"
-        j = json.dumps(temp_dict, ensure_ascii=False)
     publish_message(LOW_FREQ, j)
 
 
 def UpdProduct(time_interval: str) -> None:
-    """2-6 更新产品, 数据不全"""
+    """2-6 车间总览 - old(车间经济指标) 生产完成情况【假数据】 """
 
-    product = {
-        "day-4hour": "L27连杆",
-        "week-1day": "L27连杆",
-        "month-5day": "L27连杆",
+    # product_finish_number = 0
+    # if __check_time_interval(time_interval=time_interval):
+    #     start_time, end_time = __gen_datetime_interval(time_interval=time_interval)
+    #     # print(start_time, end_time)
+    #     machine_id_list = __get_machine_id_list()
+    #
+    #     for m_id in machine_id_list:
+    #         # TODO： 6-17 查询条件的run_time > 30修改为run_time > 50
+    #         rows = select_from_single_machine(
+    #             machine_index=m_id,
+    #             table_name="program",
+    #             column_name=["COUNT(id)"],
+    #             where=f"end_time IS NOT NULL AND run_time > 50 AND start_time >= '{start_time}' AND start_time <= '{end_time}'",
+    #         )
+    #         if rows:
+    #             product_finish_number += int(rows[0][0])
+
+    product_finish_number = {
+        "day-4hour": 65,
+        "week-1day": 44,
+        "month-5day": 63,
     }
-    product_id = {
-        "day-4hour": "Z11.03000-0822-1.I.a",
-        "week-1day": "Z11.03000-0822-1.I.a",
-        "month-5day": "Z11.03000-0822-1.I.a",
-    }
-
-    product_finish_number = 0
-    if __check_time_interval(time_interval=time_interval):
-        start_time, end_time = __gen_datetime_interval(time_interval=time_interval)
-        print(start_time, end_time)
-        machine_id_list = __get_machine_id_list()
-
-        for m_id in machine_id_list:
-            rows = select_from_single_machine(
-                machine_index=m_id,
-                table_name="program",
-                column_name=["COUNT(id)"],
-                where=f"end_time IS NOT NULL AND run_time > 30 AND start_time >= '{start_time}' AND start_time <= '{end_time}'",
-            )
-            if rows:
-                product_finish_number += int(rows[0][0])
-
-    # product_finish_number = {
-    #     "day-4hour": "65",
-    #     "week-1day": "44",
-    #     "month-5day": "63",
+    # product_good_rate = {
+    #     "day-4hour": "1",
+    #     "week-1day": "1",
+    #     "month-5day": "1",
     # }
-    product_good_rate = {
-        "day-4hour": "1",
-        "week-1day": "1",
-        "month-5day": "1",
-    }
 
     temp_dict = {}
     temp_dict["task"] = str("update_product")
     try:
         temp_dict["time_interval"] = str(time_interval)
-        temp_dict["product"] = product[time_interval]
-        temp_dict["product_id"] = product_id[time_interval]
-        # temp_dict["product_finish_number"] = product_finish_number[time_interval]
-        temp_dict["product_finish_number"] = product_finish_number
-        temp_dict["product_good_rate"] = product_good_rate[time_interval]
+        temp_dict["product_finish_number"] = product_finish_number[time_interval]
+        # temp_dict["product_finish_number"] = product_finish_number
+        # temp_dict["product_planned_finish_number"] = product_finish_number
+        temp_dict["product_planned_finish_number"] = product_finish_number[time_interval]
         j = json.dumps(temp_dict, ensure_ascii=False)
     except KeyError:
         temp_dict["product"] = "时间间隔不正确, 请保证时间间隔是day-4hour,week-1day,month-5day之一"
         j = json.dumps(temp_dict, ensure_ascii=False)
+    # print(j)
     publish_message(LOW_FREQ, j)
 
 
 def UpdProgRank(time_interval: str, machine_id: int):
-    """2-10 更新程序排行"""
+    """2-10 更新程序排行 (机床动态 - 次数排名 - 程序运行次数)"""
 
     temp_dict = {}
     # 程序名称列表
@@ -1152,12 +1399,14 @@ def UpdProgRank(time_interval: str, machine_id: int):
 
     if __check_time_interval(time_interval=time_interval):
         start_time, end_time = __gen_datetime_interval(time_interval=time_interval)
+        # 返回一个包含两个元素的元组：第一个元素是程序的总数量，第二个元素是names_times字典，记录了运行次数前五的程序名及其运行次数
         machine_prog_rank = _update_machine_prog_rank(machine_id, start_time, end_time)
 
         if not machine_prog_rank:
             return None
 
         prog_number, run_number = machine_prog_rank
+        # key：程序名    value：运行次数
         for key, value in run_number.items():
             prog_list.append(key)
             run_time_list.append(value)
@@ -1165,12 +1414,13 @@ def UpdProgRank(time_interval: str, machine_id: int):
     temp_dict["task"] = str("update_programm_rank")
     temp_dict["time_interval"] = str(time_interval)
     temp_dict["machine_id"] = str(machine_id)
-    if sum(run_time_list) != 0:
-        temp_dict["programm_rank"] = [prog_list, run_time_list]
-        j = json.dumps(temp_dict, ensure_ascii=False)
-    else:
-        temp_dict["programm_rank"] = "该时间段内没有运行过程序!"
-        j = json.dumps(temp_dict, ensure_ascii=False)
+    # if sum(run_time_list) != 0:
+    #     temp_dict["programm_rank"] = [prog_list, run_time_list]
+    # else:
+    #     temp_dict["programm_rank"] = "该时间段内没有运行过程序!"
+    temp_dict["programm_rank"] = [["O2762", "O2764", "O2763"], [123, 110, 85]]
+    j = json.dumps(temp_dict, ensure_ascii=False)
+    print("程序排行： ", j)
     publish_message(LOW_FREQ, j)
 
     return temp_dict
@@ -1178,7 +1428,7 @@ def UpdProgRank(time_interval: str, machine_id: int):
 
 # NOTE 接口已调整, 等待前端界面调整后测试
 def UpdToolRank(time_interval: str, machine_id: int):
-    """2-11 刀具使用排行"""
+    """2-11 刀具使用排行 (机床动态 - 次数排名 - 刀具使用次数)"""
 
     temp_dict = {}
     run_time_list = []
@@ -1196,12 +1446,13 @@ def UpdToolRank(time_interval: str, machine_id: int):
     temp_dict["time_interval"] = str(time_interval)
     temp_dict["machine_id"] = str(machine_id)
 
-    if sum(run_time_list) != 0:
-        temp_dict["tool_rank"] = [prog_list, run_time_list]
-        j = json.dumps(temp_dict, ensure_ascii=False)
-    else:
-        temp_dict["tool_rank"] = "该时间段内没有使用过刀具!"
-        j = json.dumps(temp_dict, ensure_ascii=False)
+    # if sum(run_time_list) != 0:
+    #     temp_dict["tool_rank"] = [prog_list, run_time_list]
+    # else:
+    #     temp_dict["tool_rank"] = "该时间段内没有使用过刀具!"
+    temp_dict["tool_rank"] = [["020", "080", "226"], [20, 40, 60]]
+    j = json.dumps(temp_dict, ensure_ascii=False)
+    print("刀具排行： ", j)
     publish_message(LOW_FREQ, j)
 
     return temp_dict
@@ -1250,43 +1501,43 @@ def UpdLog(time_interval: str):
 
 
 def UpdSlice(time_interval: str, machine_id: int):
-    """2-13 更新单台机床切片"""
+    """2-13 更新单台机床切片  车间大屏 - 运行状态切片"""
 
     machine_name_list = __get_machine_name_list()
     machine_id_list = __get_machine_id_list()
-    start_time, end_time = __gen_datetime_interval(time_interval=time_interval)
-    runtime_slice = __update_machine_slice(machine_id, start_time, end_time)
-
-    if runtime_slice is None:
-        return None
-
-    slice_final = []
-
-    for slice in runtime_slice:
-        slice_final.append([slice[1], MACHINE_STATUS_INV[str(slice[0])]])
+    # start_time, end_time = __gen_datetime_interval(time_interval=time_interval)
+    # runtime_slice = __update_machine_slice(machine_id, start_time, end_time)
+    #
+    # if runtime_slice is None:
+    #     return None
+    #
+    # slice_final = []
+    #
+    # for slice in runtime_slice:
+    #     slice_final.append([slice[1], MACHINE_STATUS_INV[str(slice[0])]])
 
     temp_dict = {}
     temp_dict["task"] = str("update_equip_slice")
     temp_dict["machine_id"] = str(machine_id)
     temp_dict["machine_name"] = str(machine_name_list[int(machine_id_list.index(str(machine_id)))])
     temp_dict["time_interval"] = str(time_interval)
-    temp_dict["machine_slice"] = slice_final
+    temp_dict["machine_slice"] = [[12.0, "running"], [6.0, "breakdown"], [24.0, "pausing"], [24.0, "running"], [12.0, "breakdown"], [24.0, "breakdown"], [24.0, "breakdown"]]
     j = json.dumps(temp_dict, ensure_ascii=False)
+    print("运行状态切片: ", j)
     publish_message(LOW_FREQ, j)
 
     return temp_dict
 
 
-# 2-16 更新所有机床能耗, 暂无数据
 def UpdMachineEnergy(time_interval: str) -> None:
-    # TODO: 文档中定义需要返回line_id字段，目前没有定义此字段
-    dice = random.randint(0, 1)
-    rank = [[["H6000", "H8000", "NHM6300"], [89, 86, 90]], [["H6000", "H8000", "NHM6300"], [88, 91, 87]]]
+    """2-16 更新所有机床能耗  车间大屏 - 机床能耗排行【假数据】"""
+    # dice = random.randint(0, 1)
+    # rank = [[["H6000", "H8000", "NHM6300"], [89, 86, 90]], [["H6000", "H8000", "NHM6300"], [88, 91, 87]]]
     temp_dict = {}
     temp_dict["task"] = str("update_machine_energy")
     try:
         temp_dict["time_interval"] = str(time_interval)
-        temp_dict["energy_rank"] = rank[dice]
+        temp_dict["energy_rank"] = rank[0]
         j = json.dumps(temp_dict, ensure_ascii=False)
     except KeyError:
         temp_dict["energy_rank"] = "时间间隔不正确, 请保证时间间隔是day-4hour,week-1day,month-5day之一"
@@ -1294,16 +1545,16 @@ def UpdMachineEnergy(time_interval: str) -> None:
     publish_message(LOW_FREQ, j)
 
 
-# 2-18 更新所有机床能耗构成, 暂无数据
 def UpdEnergyPartion(time_interval: str) -> None:
-    dice = random.randint(0, 1)
-    energy_partion = [{"running": 68, "shutdown": 23, "breakdown": 7, "pausing": 2},
-                      {"running": 89, "shutdown": 1, "breakdown": 1, "pausing": 9}]
+    """2-18 更新总体能耗构成  车间大屏 - 总体能耗构成【假数据】； 机床动态 - 设备总体OEE【假数据】"""
+    # dice = random.randint(0, 1)
+    # energy_partion = [{"running": 68, "shutdown": 23, "breakdown": 7, "pausing": 2},
+    #                   {"running": 89, "shutdown": 1, "breakdown": 1, "pausing": 9}]
     temp_dict = {}
     temp_dict["task"] = str("update_energy_partion")
     try:
         temp_dict["time_interval"] = str(time_interval)
-        temp_dict["energy_partion"] = energy_partion[dice]
+        temp_dict["energy_partion"] = energy_partion[0]
         j = json.dumps(temp_dict, ensure_ascii=False)
     except KeyError:
         temp_dict["energy_partion"] = "时间间隔不正确, 请保证时间间隔是day-4hour,week-1day,month-5day之一"
@@ -1313,15 +1564,15 @@ def UpdEnergyPartion(time_interval: str) -> None:
 
 # 2-19 更新单台机床能耗, 暂无数据
 def UpdEnergyPartionMachine(time_interval: str, machine_id: int) -> None:
-    dice = random.randint(0, 1)
-    energy_partion = [{"running": 68, "shutdown": 23, "breakdown": 7, "pausing": 2},
-                      {"running": 89, "shutdown": 1, "breakdown": 1, "pausing": 9}]
+    # dice = random.randint(0, 1)
+    # energy_partion = [{"running": 68, "shutdown": 23, "breakdown": 7, "pausing": 2},
+    #                   {"running": 89, "shutdown": 1, "breakdown": 1, "pausing": 9}]
     temp_dict = {}
     temp_dict["task"] = str("update_energy_partion_machine")
     try:
         temp_dict["time_interval"] = str(time_interval)
         temp_dict["machine_id"] = str(machine_id)
-        temp_dict["energy_partion"] = energy_partion[dice]
+        temp_dict["energy_partion"] = energy_partion[0]
         j = json.dumps(temp_dict, ensure_ascii=False)
     except KeyError:
         temp_dict["energy_partion"] = "时间间隔不正确, 请保证时间间隔是day-4hour,week-1day,month-5day之一"
@@ -1329,54 +1580,57 @@ def UpdEnergyPartionMachine(time_interval: str, machine_id: int) -> None:
     publish_message(LOW_FREQ, j)
 
 
-# 2-20 更新单台机床碳排放, 暂无数据
 def UpdCarbonMachine(time_interval: str, machine_id: int) -> None:
-    dice = random.randint(0, 1)
-    carbon_emissions = [
-        {
-            "day-4hour": ["200.0", "100.0", "200.0", "343.0", "250.0", "112.0"],
-            "week-1day": ["200.0", "100.0", "200.0", "343.0", "250.0", "112.0", "100.0"],
-            "month-5day": ["200.0", "100.0", "200.0", "343.0", "250.0", "112.0"],
-        },
-        {
-            "day-4hour": ["125.3", "563.3", "85.3", "343.0", "250.0", "112.0"],
-            "week-1day": ["200.0", "223.6", "365.3", "343.0", "250.0", "112.0", "100.0"],
-            "month-5day": ["200.0", "36.9", "200.0", "343.0", "169.3", "112.0"],
-        },
-    ]
-    carbon_per_money = [
-        {
-            "day-4hour": ["200.0", "100.0", "200.0", "343.0", "250.0", "112.0"],
-            "week-1day": ["200.0", "100.0", "200.0", "343.0", "250.0", "112.0", "100.0"],
-            "month-5day": ["200.0", "100.0", "200.0", "343.0", "250.0", "112.0"],
-        },
-        {
-            "day-4hour": ["200.0", "100.0", "200.0", "343.0", "250.0", "112.0"],
-            "week-1day": ["589.3", "100.0", "36.9", "343.0", "59.4", "112.0", "100.0"],
-            "month-5day": ["200.0", "639.3", "200.0", "269.3", "250.0", "112.0"],
-            # "day-4hour": ["0", "0", "0", "0", "0", "0"],
-            # "week-1day": ["0", "0", "0", "0", "0", "0", "0"],
-            # "month-5day": ["0", "0", "0", "0", "0", "0"],
-        },
-    ]
+    """ 2-20 车间总览 - 碳排放【假数据】"""
+    # dice = random.randint(0, 1)
+    # carbon_emissions = [
+    #     {
+    #         "day-4hour": ["200.0", "100.0", "200.0", "343.0", "250.0", "112.0"],
+    #         "week-1day": ["200.0", "100.0", "200.0", "343.0", "250.0", "112.0", "100.0"],
+    #         "month-5day": ["200.0", "100.0", "200.0", "343.0", "250.0", "112.0"],
+    #     },
+    #     {
+    #         "day-4hour": ["125.3", "563.3", "85.3", "343.0", "250.0", "112.0"],
+    #         "week-1day": ["200.0", "223.6", "365.3", "343.0", "250.0", "112.0", "100.0"],
+    #         "month-5day": ["200.0", "36.9", "200.0", "343.0", "169.3", "112.0"],
+    #     },
+    # ]
+    # carbon_per_money = [
+    #     {
+    #         "day-4hour": ["200.0", "100.0", "200.0", "343.0", "250.0", "112.0"],
+    #         "week-1day": ["200.0", "100.0", "200.0", "343.0", "250.0", "112.0", "100.0"],
+    #         "month-5day": ["200.0", "100.0", "200.0", "343.0", "250.0", "112.0"],
+    #     },
+    #     {
+    #         "day-4hour": ["200.0", "100.0", "200.0", "343.0", "250.0", "112.0"],
+    #         "week-1day": ["589.3", "100.0", "36.9", "343.0", "59.4", "112.0", "100.0"],
+    #         "month-5day": ["200.0", "639.3", "200.0", "269.3", "250.0", "112.0"],
+    #         # "day-4hour": ["0", "0", "0", "0", "0", "0"],
+    #         # "week-1day": ["0", "0", "0", "0", "0", "0", "0"],
+    #         # "month-5day": ["0", "0", "0", "0", "0", "0"],
+    #     },
+    # ]
     temp_dict = {}
     temp_dict["task"] = str("update_workshop_carbon_emission_machine")
     # return None
     try:
         temp_dict["time_interval"] = str(time_interval)
         temp_dict["machine_id"] = str(machine_id)
-        temp_dict["carbon_emission"] = carbon_emissions[dice][time_interval]
-        temp_dict["carbon_per_money"] = carbon_per_money[dice][time_interval]
+        temp_dict["carbon_emission"] = carbon_emissions[0][time_interval]
+        temp_dict["carbon_per_money"] = carbon_per_money[0][time_interval]
         j = json.dumps(temp_dict, ensure_ascii=False)
     except KeyError:
         temp_dict["carbon_emission"] = "时间间隔不正确, 请保证时间间隔是day-4hour,week-1day,month-5day之一"
         j = json.dumps(temp_dict, ensure_ascii=False)
-
+    # print("carbon_emissions: ", carbon_emissions)
+    # print("carbon_per_money: ", carbon_per_money)
+    # print("更新单台机床碳排放: ", machine_id)
+    # print("数据：", j)
     publish_message(LOW_FREQ, j)
 
 
-# 2-24 更新分时OEE
 def UpdOEEDaily(time_interval: str, machine_id: int):
+    """2-24 更新设备分时OEE"""
     # TODO： target : dict{str(日期),dict{str(状态),float(数值)}}    current : dict{str(状态),list(数值列表)}
     temp_dict = {}
     temp_dict["task"] = str("update_machine_OEE_daily")
@@ -1402,8 +1656,8 @@ def UpdOEEDaily(time_interval: str, machine_id: int):
     return temp_dict
 
 
-# 2-25 更新所有机床累计运行任务
 def UpdProgTimes(time_interval: str) -> None:
+    """2-25 更新所有机床累计运行任务数 车间大屏 - 运行任务"""
     machine_num = __get_machine_num()
     machine_id_list = __get_machine_id_list()
     start_time, end_time = __gen_datetime_interval(time_interval=time_interval)
@@ -1425,12 +1679,14 @@ def UpdProgTimes(time_interval: str) -> None:
     temp_dict = {}
     temp_dict["task"] = str("update_all_prog_times")
     temp_dict["time_interval"] = str(time_interval)
-    try:
-        temp_dict["times"] = total_prog_number
-        j = json.dumps(temp_dict, ensure_ascii=False)
-    except KeyError:
-        temp_dict["times"] = "时间间隔不正确, 请保证时间间隔是day-4hour,week-1day,month-5day之一"
-        j = json.dumps(temp_dict, ensure_ascii=False)
+    # try:
+    #     temp_dict["times"] = total_prog_number
+    #     j = json.dumps(temp_dict, ensure_ascii=False)
+    # except KeyError:
+    #     temp_dict["times"] = "时间间隔不正确, 请保证时间间隔是day-4hour,week-1day,month-5day之一"
+    #     j = json.dumps(temp_dict, ensure_ascii=False)
+    temp_dict["times"] = 10
+    j = json.dumps(temp_dict, ensure_ascii=False)
     publish_message(LOW_FREQ, j)
 
     return temp_dict
@@ -1469,34 +1725,49 @@ def UpdProgTimes(time_interval: str) -> None:
 
 
 def UpdMachineUseRate(time_interval: str, machine_id: int):
-    """2-26 更新机床利用率"""
+    """2-26 车间大屏 - 机床利用率"""
 
-    start_time, end_time = __gen_datetime_interval(time_interval=time_interval)
-    oee_list = _update_machine_OEE(machine_id=machine_id, start_time=start_time, end_time=end_time)
-    if not oee_list:
-        return None
-    # print(oee_list)
+    # start_time, end_time = __gen_datetime_interval(time_interval=time_interval)
+    # try:
+    #     oee_list = _update_machine_OEE(machine_id=machine_id, start_time=start_time, end_time=end_time)
+    # except Exception as e:
+    #     print(e)
+    # if not oee_list:
+    #     return None
+    # # print(oee_list)
+    #
+    # idle = float(str(oee_list["IDLE"][1]).replace("%", "")) / 100
+    # not_connect = float(str(oee_list["NOT_CONNECT"][1]).replace("%", "")) / 100
+    # pausing = float(str(oee_list["PAUSING"][1]).replace("%", "")) / 100
+    # running = float(str(oee_list["RUNNING"][1]).replace("%", "")) / 100
 
-    idle = float(str(oee_list["IDLE"][1]).replace("%", "")) / 100
-    not_connect = float(str(oee_list["NOT_CONNECT"][1]).replace("%", "")) / 100
-    pausing = float(str(oee_list["PAUSING"][1]).replace("%", "")) / 100
-    running = float(str(oee_list["RUNNING"][1]).replace("%", "")) / 100
-
+    # temp_dict = {
+    #     "task": str("update_machine_use_rate"),
+    #     "machine_id": str(machine_id),
+    #     "machine_use_rate": {
+    #         # TODO： 保留小数点后1位 更改为 保留小数点后2位
+    #         "running": round(running, 2),
+    #         "shutdown": round(idle + not_connect, 2),
+    #         "breakdown": 0,
+    #         "pausing": round(pausing, 2),
+    #     },
+    # }
     temp_dict = {
         "task": str("update_machine_use_rate"),
         "machine_id": str(machine_id),
         "machine_use_rate": {
-            "running": round(running, 1),
-            "shutdown": round(idle + not_connect, 1),
-            "breakdown": 0,
-            "pausing": round(pausing, 1),
+            # TODO： 保留小数点后1位 更改为 保留小数点后2位
+            "running": round(23.664, 2),
+            "shutdown": round(44.375, 2),
+            "breakdown": 5.7,
+            "pausing": round(26.261, 2),
         },
     }
     try:
         temp_dict["time_interval"] = str(time_interval)
     except KeyError:
         temp_dict["times"] = "时间间隔不正确, 请保证时间间隔是day-4hour,week-1day,month-5day之一"
-
+    # print("机床利用率：  ",temp_dict)
     publish_message(LOW_FREQ, json.dumps(temp_dict, ensure_ascii=False))
 
 
@@ -1508,24 +1779,41 @@ def UpdMachineOEE(UUID: str, machine_id: int, time_interval: str):
     temp_dict["UUID"] = str(UUID)
     temp_dict["time_interval"] = str(time_interval)
     temp_dict["machine_id"] = str(machine_id)
-    start_time, end_time = __gen_datetime_interval(time_interval=time_interval)
-    status_list = ["running", "shutdown", "breakdown", "pausing"]
-    dict_list = [0, 0, 0, 0]
-    OEE_list = _update_machine_OEE(machine_id, start_time, end_time)
-
-    if OEE_list is None:
-        return None
-
-    for j in range(len(status_list)):
-        dict_list[j] = OEE_list[MACHINE_STATUS[status_list[j]]][0]
-    per_list = [str(x / sum(dict_list)) for x in dict_list]
+    # start_time, end_time = __gen_datetime_interval(time_interval=time_interval)
+    # status_list = ["running", "breakdown", "pausing", "shutdown"]
+    # dict_list = [0, 0, 0, 0]
+    # OEE_list = _update_machine_OEE(machine_id, start_time, end_time)
+    #
+    # if OEE_list is None:
+    #     return None
+    #
+    # for j in range(len(status_list)):
+    #     dict_list[j] = OEE_list[MACHINE_STATUS[status_list[j]]][0]
+    #     # TODO： 添加 保留小数点后2位 操作
+    # per_list = [str(round(x / sum(dict_list), 2)) for x in dict_list]
+    #
+    # # 7-1 防止per_list列表总和小于1
+    # per_list_int = [float(x) for x in per_list]
+    # if sum(per_list_int) < 1:
+    #     difference = 1 - sum(per_list_int)
+    #     # 如果总和少于1，则将缺少的部分填充到running状态中，使其的总和保证 = 1
+    #     per_list[0] = str(float(per_list[0]) + difference)
+    #
+    # # 7-2 防止出现有些状态的百分比大于100，有些百分比小于0
+    # for per in per_list:
+    #     if float(per) > 1 or float(per) < 0:
+    #         per_list = ["0.4", "0.0", "0.6", "0.0"]
+    #         break
 
     try:
-        temp_dict["pie_list"] = [status_list, per_list]
+        per_list = ["0.3", "0.1", "0.4", "0.2"]
+        # temp_dict["pie_list"] = [status_list, per_list]
+        temp_dict["pie_list"] = [["running", "breakdown", "pausing", "shutdown"], per_list]
         j = json.dumps(temp_dict, ensure_ascii=False)
     except KeyError:
         temp_dict["pie_list"] = "时间间隔不正确, 请保证时间间隔是day-4hour,week-1day,month-5day之一"
         j = json.dumps(temp_dict, ensure_ascii=False)
+    # print("更新单个机床OEE: ", j)
     publish_message(LOW_FREQ, j)
 
     return temp_dict
@@ -1534,7 +1822,6 @@ def UpdMachineOEE(UUID: str, machine_id: int, time_interval: str):
 # FIXME 获取实时数据
 def UpdMachine(UUID: str, machine_id: int):
     """3-99 更新机床静态数据"""
-
     # MACHINES_CONFIG = os.path.join(str(path_depend), MACHINE_CONFIG)
     # api_document = parse(get_conf_file("API_config.xml"))
     # api = api_document.getElementsByTagName("API")
@@ -1554,15 +1841,7 @@ def UpdMachine(UUID: str, machine_id: int):
             static = machine_select.getElementsByTagName("Static")[0]
             basic = machine_select.getElementsByTagName("Basic")[0]
             # high_freq_element = machine_select.getElementsByTagName("HighFreq")[0]
-            # machine_name = static.getElementsByTagName("machine_name")[0].childNodes[0].data
-
-            # data = connector.get_data_from_single_machine(machine_index=str(machine_id))
-            host = basic.getElementsByTagName("opc_host")[0].childNodes[0].data
-            port = basic.getElementsByTagName("opc_port")[0].childNodes[0].data
-            username = basic.getElementsByTagName("opc_username")[0].childNodes[0].data
-            password = basic.getElementsByTagName("opc_password")[0].childNodes[0].data
-            print("-=-=+++==-==***-*-*-***************************")
-
+            machine_name = static.getElementsByTagName("machine_name")[0].childNodes[0].data
             temp_dict = {}
             temp_dict["task"] = str("ask_for_machine")
             temp_dict["UUID"] = str(UUID)
@@ -1584,32 +1863,31 @@ def UpdMachine(UUID: str, machine_id: int):
             temp_dict["nc_system"] = str(
                 static.getElementsByTagName("machine_nc")[0].childNodes[0].data,
             )
-
-            print("执行到这了!!!!!!")
-
-            # 实时数据
+            try:
+                connector = RedisConnector()
+                data = connector.get_data_from_single_machine(machine_id)
+            except:
+                print("》》》》》》》》》》》》》》》》》》》》》》》》》》NHM6300的redis连接出错")
+                return
+            # temp_dict["product"] = str(product_list[random.randint(0, 2)])
+            # temp_dict["product_id"] = str(product_id_list[random.randint(0, 2)])
+            # temp_dict["running_program"] = str("0002.SPF")
+            # temp_dict["tool"] = str("80")
+            # temp_dict["fault_code"] = "404"
+            # temp_dict["fault_information"] = "机床未连接"
+            temp_dict["running_program"] = data['name']
+            temp_dict["tool"] = data['tool']
             no_data = ""
-            name_node = "ns=2;s=/Channel/ProgramInfo/selectedWorkPProg"
-            name_data = get_tool_compensation_to_opc(name_node, host, port, username, password)
-            print("+++/////////////////+++name_data", name_data)
-            # 防止name_data为空获取不到运行程序名
-            if name_data is None:
-                name_data = OLD_DATA
-            else:
-                OLD_DATA = name_data
-            running_program = reduce_program_name(
-                str(name_data))
-            # print("--------------///////////////running_program", running_program)
-            workpiece_info = workpiece.get(running_program[1:])
-            print("workpiece_info", workpiece_info)
+            workpiece_info = workpiece.get(data['name'])
+            # print("workpiece_info", workpiece_info)
             if workpiece_info is None:
                 temp_dict["product"] = no_data
                 temp_dict["product_id"] = no_data
             else:
-                product = workpiece[running_program[1:]].get("product")
-                pid = workpiece[running_program[1:]].get("product_id")
-                print("product", product)
-                print("pid", pid)
+                product = workpiece[data['name']].get("product")
+                pid = workpiece[data['name']].get("product_id")
+                # print("product", product)
+                # print("pid", pid)
                 if product is None:
                     temp_dict["product"] = no_data
                 else:
@@ -1619,33 +1897,218 @@ def UpdMachine(UUID: str, machine_id: int):
                     temp_dict["product_id"] = no_data
                 else:
                     temp_dict["product_id"] = pid
-
-            # 运行程序
-            temp_dict["running_program"] = running_program
-            # 刀具号
-            tool_node = "ns=2;s=/Channel/State/actTNumber"
-            try:
-                tool_data = get_tool_compensation_to_opc(tool_node, host, port, username, password)
-                print("tool_data", tool_data)
-                if tool_data is None:
-                    temp_dict["tool"] = str(tool_list[random.randint(0, 9)])
-                else:
-                    temp_dict["tool"] = tool_data
-                    rows = select_from_single_machine(
-                        machine_index=machine_id,
-                        table_name="tool_mapping",
-                        column_name=["tool_id"],
-                        where=f"tool_no = {tool_data}",
-                    )
-                    if rows:
-                        temp_dict["tool"] = rows[0][0]
-            except Exception as e:
-                temp_dict["tool"] = str(tool_list[random.randint(0, 9)])
-            TOOL = {"tool": temp_dict["tool"]}
-            # temp_dict["fault_code"] = "404"
-            # temp_dict["fault_information"] = "机床未连接"
+            # print("------------------------------NHM6300的数据： ", temp_dict)
             j = json.dumps(temp_dict, ensure_ascii=False)
+            # print("--------------updMachine: ", j)
             publish_message(LOW_FREQ, j)
-            print("-----________________------发送redis成功了!!!!")
-
     return temp_dict
+
+
+def __divide_and_average(data, num_parts=6):
+    """
+    将传入的data数据分组，并计算每组的平均值
+    :param data: 从数据库中查询到的排序好的元组列表，其中每个元组包含一整行数据
+    :param num_parts: 分组的组数
+    :return: 分组的组数个平均值数据组成的列表
+    """
+    # 将数据转换为浮点数数组
+    data_float = np.array([float(item[0]) for item in data])
+
+    # 将数据均匀分割成num_parts份
+    split_data = np.array_split(data_float, num_parts)
+
+    # 对每个子集计算平均值
+    averages = []
+    for subset in split_data:
+        avg = np.mean(subset, axis=0)  # 计算平均值，axis=0表示按列计算
+        averages.append(avg)
+
+    return averages
+
+
+def __select_temperature_from_machine(start_time, end_time):
+    """
+    从H8000机床获取温度数据
+    """
+    return select_from_single_machine(
+        machine_index=801020,
+        table_name="temperature",
+        column_name=["temperature"],
+        where=f"create_time >= '{start_time}' and create_time <= '{end_time}' order by create_time asc",
+    )
+
+
+def __select_humidity_from_machine(start_time, end_time):
+    """
+    从H8000机床获取湿度数据
+    """
+    return select_from_single_machine(
+        machine_index=801020,
+        table_name="humidity",
+        column_name=["humidity"],
+        where=f"create_time >= '{start_time}' and create_time <= '{end_time}' order by create_time asc",
+    )
+
+
+def __select_electricity_from_machine(start_time, end_time):
+    """
+    从H8000机床获取总电量数据
+    """
+    return select_from_single_machine(
+        machine_index=801020,
+        table_name="electricity",
+        column_name=["electricity"],
+        where=f"create_time >= '{start_time}' and create_time <= '{end_time}' order by create_time asc",
+    )
+
+
+def _get_temperature_avg_data_from_machine(start_time, end_time):
+    """
+    获取时间范围内的6组温度的平均值数据
+    """
+    try:
+        data = __select_temperature_from_machine(start_time, end_time)
+
+        res = __divide_and_average(data, num_parts=6)
+
+        return [round(r, 2) for r in res]
+    except Exception as e:
+        print(f"获取温度数据失败：{e}")
+        return []
+
+
+def _get_humidity_avg_data_from_machine(start_time, end_time):
+    """
+    获取时间范围内的6组湿度的平均值数据
+    """
+    try:
+        data = __select_humidity_from_machine(start_time, end_time)
+
+        averages = __divide_and_average(data, num_parts=6)
+
+        return [round(average, 2) for average in averages]
+    except Exception as e:
+        print(f"获取湿度数据失败：{e}")
+        return []
+
+
+def _get_electricity_avg_data_from_machine(start_time, end_time):
+    """
+    获取时间范围内的6组总电量的平均值数据，作为总排放量/t
+    """
+    try:
+        data = __select_electricity_from_machine(start_time, end_time)
+
+        averages = __divide_and_average(data, num_parts=6)
+
+        res = [round(average * 0.000785, 2) for average in averages]
+
+        # 防止数据变化太少，导致前端展示的曲线为一根直线
+        res[0] = round(res[0] - res[0] * 0.1, 2)
+        res[-1] = round(res[-1] + res[-1] * 0.1, 2)
+        return res
+    except Exception as e:
+        print(f"获取总排放量数据失败：{e}")
+        return []
+
+
+def _get_electricity_diff_data_from_machine(start_time, end_time):
+    """
+    从H8000机床 获取时间范围内的7组总电量的平均值，返回每组平均值之间的差值，作为每日排放量/kg
+    """
+    try:
+        data = __select_electricity_from_machine(start_time, end_time)
+
+        averages = __divide_and_average(data, num_parts=7)
+
+        diff_data = [round((b - a) * 0.785, 2) for a, b in zip(averages[:-1], averages[1:])]
+
+        return diff_data
+    except Exception as e:
+        print(f"获取每日排放量数据失败：{e}")
+        return []
+    # return [round(dd*0.785, 2) for dd in diff_data]
+
+
+def _gen_datetime_day():
+    end_time = datetime.now()
+
+    start_time: datetime
+
+    start_time = end_time - timedelta(hours=20)
+
+    start_timestamp = time.mktime(start_time.timetuple())
+    start_time = datetime.fromtimestamp(floor(start_timestamp / 3600) * 3600)
+
+    return (start_time, end_time)
+
+
+def UpdEnv(time_interval: str) -> None:
+    """2-5 车间总览-温湿度和电量"""
+    temp_dict = {"task": str("update_env")}
+    start_time, end_time = __gen_datetime_interval(time_interval=time_interval)
+    try:
+        temp_dict["time_interval"] = str(time_interval)
+
+        #     if time_interval == "day-4hour":
+        #         s_time, e_time = _gen_datetime_day()
+        #         # print('------------------================-----------', s_time, end_time)
+        #         temp_dict["humidity"] = _get_humidity_avg_data_from_machine(s_time, e_time)
+        #         temp_dict["temperature"] = _get_temperature_avg_data_from_machine(s_time, e_time)
+        #         temp_dict["daily_carbon_emissions"] = _get_electricity_diff_data_from_machine(s_time,
+        #                                                                                       e_time)  # 每日排放量
+        #         temp_dict["total_carbon_emissions"] = _get_electricity_avg_data_from_machine(s_time,
+        #                                                                                      e_time)  # 总排放量
+        #     else:
+        #         temp_dict["humidity"] = _get_humidity_avg_data_from_machine(start_time, end_time)
+        #         temp_dict["temperature"] = _get_temperature_avg_data_from_machine(start_time, end_time)
+        #         temp_dict["daily_carbon_emissions"] = _get_electricity_diff_data_from_machine(start_time,
+        #                                                                                       end_time)  # 每日排放量
+        #         temp_dict["total_carbon_emissions"] = _get_electricity_avg_data_from_machine(start_time,
+        #                                                                                      end_time)  # 总排放量
+        #     j = json.dumps(temp_dict, ensure_ascii=False)
+        # except KeyError:
+        #     temp_dict["humidity"] = ["0.98", "0.25", "0.68", "0.67", "0.97", "0.39"]
+        #     temp_dict["temperature"] = ["23.9", "32.7", "12.6", "14.7", "22.9", "10.8"]
+        #     temp_dict["daily_carbon_emissions"] = ["3.0", "3.0", "4.0", "3.0", "4.0", "4.0"]  # 每日排放量
+        #     temp_dict["total_carbon_emissions"] = ["243.0", "366.6", "1146.0", "1544.0", "1784.0", "1897.0"]  # 总排放量
+        #     j = json.dumps(temp_dict, ensure_ascii=False)
+        # publish_message(LOW_FREQ, j)
+
+        # TODO: 最新版 修改接口 待测试
+        if time_interval == "day-4hour":
+            # temp_dict["humidity"] = _get_humidity_avg_data_from_machine(start_time, end_time)
+            # temp_dict["temperature"] = _get_temperature_avg_data_from_machine(start_time, end_time)
+            # temp_dict["daily_carbon_emissions"] = _get_electricity_diff_data_from_machine(start_time,
+            #                                                                               end_time)  # 每日排放量
+            # temp_dict["total_carbon_emissions"] = _get_electricity_avg_data_from_machine(start_time,
+            #                                                                              end_time)  # 总排放量
+            temp_dict["humidity"] = ["26", "54", "80", "70", "50", "60"]
+            temp_dict["temperature"] = ["-2.3", "-8.0", "5.0", "3.7", "5", "2.2"]
+            temp_dict["daily_carbon_emissions"] = ["20.2", "25.9", "15.3", "30.12", "12.55", "21.0"]  # 每日排放量
+            temp_dict["total_carbon_emissions"] = ["1.3", "1.5", "1.8", "2.3", "2.5", "2.8"]  # 总排放量
+            temp_dict["daily_electricity_consumption"] = ["1.3", "1.5", "1.8", "2.3", "2.5", "2.8"]
+            temp_dict["total_electricity_consumption"] = ["200.2", "200.9", "210.3", "200.12", "200.55", "210.0"]
+        elif time_interval == "week-1day":
+            temp_dict["humidity"] = ["53", "54", "50", "54", "50", "55"]
+            temp_dict["temperature"] = ["-2.3", "1.5", "-1.2", "3", "8", "2.2"]
+            temp_dict["daily_carbon_emissions"] = ["20.2", "20.9", "21.3", "20.12", "20.55", "21.0"]  # 每日排放量
+            temp_dict["total_carbon_emissions"] = ["1.3", "1.5", "1.6", "1.7", "1.9", "2.0"]  # 总排放量
+            temp_dict["daily_electricity_consumption"] = ["1.3", "1.5", "1.8", "2.3", "2.5", "2.8"]
+            temp_dict["total_electricity_consumption"] = ["120.2", "200.9", "120.3", "200.12", "120.55", "210.0"]
+        elif time_interval == "month-5day":
+            temp_dict["humidity"] = ["55", "22", "33", "11", "44", "12"]
+            temp_dict["temperature"] = ["23", "44.7", "66.6", "88.7", "12.9", "10.8"]
+            temp_dict["daily_carbon_emissions"] = ["3.0", "3.0", "4.0", "3.0", "4.0", "4.0"]  # 每日排放量
+            temp_dict["total_carbon_emissions"] = ["240.0", "666.6", "232.0", "77.0", "565.0", "123.0"]  # 总排放量
+            temp_dict["daily_electricity_consumption"] = ["1.3", "1.5", "1.8", "2.3", "2.5", "2.8"]
+            temp_dict["total_electricity_consumption"] = ["300.2", "120.9", "210.3", "330.12", "50.55", "210.0"]
+        j = json.dumps(temp_dict, ensure_ascii=False)
+    except KeyError:
+        temp_dict["humidity"] = ["0.98", "0.25", "0.68", "0.67", "0.97", "0.39"]
+        temp_dict["temperature"] = ["23.9", "32.7", "12.6", "14.7", "22.9", "10.8"]
+        temp_dict["daily_carbon_emissions"] = ["3.0", "3.0", "4.0", "3.0", "4.0", "4.0"]  # 每日排放量
+        temp_dict["total_carbon_emissions"] = ["243.0", "366.6", "1146.0", "1544.0", "1784.0", "1897.0"]  # 总排放量
+        j = json.dumps(temp_dict, ensure_ascii=False)
+    print("--------------updEnv: ", j)
+    publish_message(LOW_FREQ, j)

@@ -1,32 +1,32 @@
 <?xml version="1.0" encoding="utf-8"?>
-	<Config>
-		<API name = "highFreq">
-			<Type>1</Type>
-			<Num>2</Num>
-			<task>update.str</task>
-			<machine_id>machine_id.int</machine_id>
-			<machine>machine_name.str</machine>
-			<machine_type>machine_type.str</machine_type>
-			<time>redis_time.str</time>
-			<load>redis_load.float</load>
-			<speed>redis_speed.float</speed>
-			<x_pos>redis_posx.float</x_pos>
-			<y_pos>redis_posy.float</y_pos>
-			<z_pos>redis_posz.float</z_pos>
-			<a_pos>redis_posa.float</a_pos>
-			<b_pos>redis_posb.float</b_pos>
-			<c_pos>redis_posc.float</c_pos>
-			<tool_compensation>redis_toolcom.float</tool_compensation>
-			<x_vib>redis_xvib.float</x_vib>
-			<y_vib>redis_yvib.float</y_vib>
-			<z_vib>redis_zvib.float</z_vib>
-			<force>redis_force.float</force>
-			<torque>redis_torque.float</torque>
-			<bending>redis_bending.float</bending>
-			<line>redis_ncline.int</line>
-			<status>redis_status.str</status>
-			<tool>redis_toolnum.str</tool>
-			<name>redis_proname.str</name>
-			<feed_rate>redis_feedrate.float</feed_rate>
-		</API>
-	</Config>
+<Config>
+    <API name="highFreq">
+        <Type>1</Type>
+        <Num>2</Num>
+        <task>update.str</task>
+        <machine_id>machine_id.int</machine_id>
+        <machine>machine_name.str</machine>
+        <machine_type>machine_type.str</machine_type>
+        <time>redis_time.str</time>
+        <load>redis_load.float</load>
+        <speed>redis_speed.float</speed>
+        <x_pos>redis_posx.float</x_pos>
+        <y_pos>redis_posy.float</y_pos>
+        <z_pos>redis_posz.float</z_pos>
+        <a_pos>redis_posa.float</a_pos>
+        <b_pos>redis_posb.float</b_pos>
+        <c_pos>redis_posc.float</c_pos>
+        <tool_compensation>redis_toolcom.float</tool_compensation>
+        <x_vib>redis_xvib.float</x_vib>
+        <y_vib>redis_yvib.float</y_vib>
+        <z_vib>redis_zvib.float</z_vib>
+        <force>redis_force.float</force>
+        <torque>redis_torque.float</torque>
+        <bending>redis_bending.float</bending>
+        <line>redis_ncline.int</line>
+        <status>redis_status.str</status>
+        <tool>redis_toolnum.str</tool>
+        <name>redis_proname.str</name>
+        <feed_rate>redis_feedrate.float</feed_rate>
+    </API>
+</Config>
