@@ -154,7 +154,7 @@ class OfflineServer(Process):
     def __init__(self) -> None:
         super().__init__(name="CloudOfflineServer", group=None, daemon=True)
         self.lock = True
-        self.task_queue = deque(maxlen=500)
+        self.task_queue = deque(maxlen=800)
         self.__tasks = TaskRegister()
         # path = os.path.abspath(os.path.dirname(__file__))  # 获取当前脚本绝对路径
         cwd = os.getcwd()
@@ -203,7 +203,7 @@ class OfflineServer(Process):
             try:
                 if self.task_queue:
                     print("离线任务队列长度：", len(self.task_queue))
-                    if len(self.task_queue) > 400:
+                    if len(self.task_queue) > 800:
                         clear_deque(self.task_queue)
                     else:
                         task = self.task_queue.pop()

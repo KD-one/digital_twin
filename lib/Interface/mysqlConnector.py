@@ -66,6 +66,7 @@ class MysqlConnector:
                 # logger.debug(f"{host}数据库连接成功！")
                 self.cursor = con_program.cursor()
                 self.con = con_program
+                break
 
     def list_to_str(self, lst: List[str]) -> str:
         """列表转字符串"""
@@ -130,7 +131,7 @@ def select_from_single_machine(
         con = connector.con
         # 合成SQL语句
         sql = "select " + connector.list_to_str(column_name) + " from " + table_name
-        if where != "" and where.split("=", 1)[1] is not None:  # 若存在判断条件，则对sql语句增加相应条件
+        if where != "":  # 若存在判断条件，则对sql语句增加相应条件
             sql = sql + " where " + where
         # 执行SQL语句
         # print(sql)N

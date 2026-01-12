@@ -80,79 +80,162 @@ class RedisConnector:
                 self.redis_pool.append(None)
                 logger.exception(e)
 
+    @staticmethod
+    def safe_type_conversion(value, target_type):
+        """
+        安全地将值转换为目标类型，处理各种异常情况
+        """
+        try:
+            # 处理 None 值
+            if value is None:
+                if target_type == "int":
+                    return 0
+                elif target_type == "float":
+                    return 0.0
+                elif target_type == "str":
+                    return ""
+                else:
+                    return None
+
+            # 转换为字符串并清理
+            if isinstance(value, bytes):
+                value_str = value.decode('utf-8', errors='ignore')
+            else:
+                value_str = str(value)
+
+            # 移除空字节和其他不可见字符
+            value_str = value_str.replace('\x00', '').strip()
+
+            # 如果字符串为空，返回默认值
+            if not value_str:
+                if target_type == "int":
+                    return 0
+                elif target_type == "float":
+                    return 0.0
+                elif target_type == "str":
+                    return ""
+                else:
+                    return None
+
+            # 根据目标类型进行转换
+            if target_type == "int":
+                # 特殊处理浮点数字符串（如 '1.0'）
+                if '.' in value_str:
+                    return int(float(value_str))
+                else:
+                    return int(value_str)
+            elif target_type == "float":
+                return float(value_str)
+            elif target_type == "str":
+                return value_str
+            else:
+                # 对于未知类型，返回清理后的字符串
+                return value_str
+
+        except ValueError as e:
+            logger.warning(f"类型转换 ValueError: value={repr(value)}, type={target_type}, error={str(e)}")
+            # 返回默认值
+            if target_type == "int":
+                return 0
+            elif target_type == "float":
+                return 0.0
+            elif target_type == "str":
+                return str(value) if value is not None else ""
+            else:
+                return value
+        except Exception as e:
+            logger.warning(f"类型转换其他错误: value={repr(value)}, type={target_type}, error={str(e)}")
+            # 返回默认值
+            if target_type == "int":
+                return 0
+            elif target_type == "float":
+                return 0.0
+            elif target_type == "str":
+                return str(value) if value is not None else ""
+            else:
+                return value
+
     def redisReadMachine(self, machine_index):
         """读取单个机床的所有数据, 返回一个 dict"""
+        # TODO: 调整了结构, 待测试是否可以正常执行redis收发的高频逻辑
         temp_dict = {}
+        # 找到目标机床
+        target_machine = None
         for machine in self.machine:
             if machine.getAttribute("id") == str(machine_index):
-                redis_dict = machine.getElementsByTagName("HighFreq")[0]
-                redis_static_dict = machine.getElementsByTagName("Static")[0]
-                try:
-                    redis_pool = self.redis_pool[self.redis_pool_index.index(str(machine_index))]
-                    # logger.debug('redis_pool_index是 ', self.redis_pool_index)
-                    r = redis.Redis(connection_pool=redis_pool)
-                    # logger.debug(self.redis_pool_index.index(str(machine_index)))
-                except (redis.RedisError, redis.TimeoutError) as e:
-                    logger.error("redis连接失败! ")
-                    logger.exception(e)
-                    r = None
+                target_machine = machine
+                break
+
+        if not target_machine:
+            return temp_dict
+
+        try:
+            redis_pool = self.redis_pool[self.redis_pool_index.index(str(machine_index))]
+            with redis.Redis(connection_pool=redis_pool) as r:
+                redis_dict = target_machine.getElementsByTagName("HighFreq")[0]
+                redis_static_dict = target_machine.getElementsByTagName("Static")[0]
+
                 for API in self.API:
-                    if API.hasAttribute("name"):
-                        if API.getAttribute("name") == "highFreq":
-                            if r:
-                                for nodes in API.childNodes:
-                                    if nodes.nodeType == 1 and nodes.nodeName != "Type" and nodes.nodeName != "Num":
-                                        key = nodes.nodeName
-                                        # print("nodes.firstChild.data = ", nodes.firstChild.data)
-                                        text_key = str(nodes.firstChild.data).split(".", 2)[0]
-                                        text_type = str(nodes.firstChild.data).split(".", 2)[1]
-                                        # print(f"key: {key}, text_key: {text_key}, text_type: {text_type}")
-                                        status_flag = False
-                                        if key == "status":
-                                            status_flag = True
-                                            # logger.debug("检测到状态")
-                                        if key != "task":
-                                            try:
-                                                redis_key = redis_dict.getElementsByTagName(text_key)[0].childNodes[
-                                                    0].data
-                                                value = r.get(redis_key)
-                                                # print("redis_key = ", redis_key)
-                                                # print("value = ", value)
+                    if API.hasAttribute("name") and API.getAttribute("name") == "highFreq":
+                        for nodes in API.childNodes:
+                            if nodes.nodeType == 1 and nodes.nodeName not in ("Type", "Num"):
+                                key = nodes.nodeName
+                                status_flag = (key == "status")
 
-                                                try:
-                                                    value = value.decode()
-                                                except CloudError as e:
-                                                    logger.exception(e)
+                                try:
+                                    node_data = nodes.firstChild.data
+                                    text_parts = node_data.split(".", 2)
+                                    text_key, text_type = text_parts[0], text_parts[1]
+                                except (AttributeError, IndexError) as e:
+                                    logger.warning(f"节点数据解析失败: {e}")
+                                    continue
 
-                                                value = eval(str(text_type) + "('" + (value) + "')")
-                                                # logger.debug(type(value))
+                                if key != "task":
+                                    try:
+                                        redis_key = redis_dict.getElementsByTagName(text_key)[0].childNodes[
+                                            0].data
+                                        value = r.get(redis_key)
+                                        # print("redis_key = ", redis_key)
+                                        # print("value = ", value)
 
-                                            except IndexError as e:
-                                                # logger.exception(e)
+                                        try:
+                                            value = value.decode()
+                                        except CloudError as e:
+                                            logger.exception(e)
+                                        value = self.safe_type_conversion(value, text_type)
+                                        # logger.debug(type(value))
 
-                                                value = str(
-                                                    redis_static_dict.getElementsByTagName(text_key)[0].childNodes[
-                                                        0].data)
-                                                value = eval(str(text_type) + "('" + (value) + "')")
-                                            except redis.exceptions.TimeoutError as e:
-                                                logger.exception(e)
-                                            except redis.RedisError as e:
-                                                logger.exception(e)
-                                                # logger.debug(type(value))
+                                    except IndexError as e:
+                                        # logger.exception(e)
 
-                                            if status_flag:
-                                                try:
-                                                    value = eval(
-                                                        str(text_type) + "('" + (status_list[str(value)]) + "')")
-                                                except CloudError:
-                                                    # logger.exception(e)
-                                                    value = "shutdown"
-                                            temp_dict[key] = value
-                                r.close()
-                            else:
-                                logger.warning("没有对应的数据库！")
-            else:
-                pass
+                                        static_value = redis_static_dict.getElementsByTagName(text_key)[0].childNodes[0].data
+                                        value = self.safe_type_conversion(static_value, text_type)
+                                    except redis.exceptions.TimeoutError as e:
+                                        logger.exception(e)
+                                    except redis.RedisError as e:
+                                        logger.exception(e)
+                                        # logger.debug(type(value))
+
+                                    if status_flag:
+                                        try:
+                                            status_key = str(value)
+                                            if status_key in status_list:
+                                                value = status_list[status_key]
+                                            else:
+                                                logger.warning(f"未找到状态映射: {status_key}")
+                                                value = "shutdown"
+                                        except Exception as e:
+                                            logger.warning(f"状态映射转换失败: {e}")
+                                            value = "shutdown"
+                                    temp_dict[key] = value
+        except (ValueError, redis.RedisError, redis.TimeoutError) as e:
+            logger.error("Redis 连接失败!")
+            logger.exception(e)
+
+        except Exception as e:
+            logger.error("未知错误发生！")
+            logger.exception(e)
+
         return temp_dict
 
     def redisSubOEE(self, id, machine_index, mode):

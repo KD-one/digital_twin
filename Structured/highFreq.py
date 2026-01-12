@@ -38,7 +38,205 @@ config_opc = pd.read_csv(os.path.join(cwd, "conf", "opc_to_redis.csv"))[["Node",
 # 互斥锁，防止多进程同时访问互斥资源
 lock = Lock()
 
+
 # session = requests.Session()    # 创建session对象, 复用http连接
+
+def get_robot_io_r_data(session):
+    """
+    获取工件类型, 获取当前机械手夹持的是什么产品, 获取当前的机械手类型
+    """
+    robot_io_url = 'http://10.21.233.25:9080/robot/readSDI'
+    robot_r_url = 'http://10.21.233.25:9080/robot/readR'
+
+    robot_io_param = {'ip': '10.21.234.45', 'startIndex': 3, 'nums': 11}
+    robot_r_param = {'ip': '10.21.234.45', 'startIndex': 100, 'nums': 4}
+    machine_door_status = {'ip': '10.21.234.45', 'startIndex': 70, 'nums': 47}
+    try:
+        robot_io_response = session.post(robot_io_url, json=robot_io_param)
+        robot_r_response = session.post(robot_r_url, json=robot_r_param)
+        machine_door_status_response = session.post(robot_io_url, json=machine_door_status)
+        # print(response1.text)
+        if robot_io_response.status_code == 200 and robot_r_response.status_code == 200 and machine_door_status_response.status_code == 200:
+            robot_io_data = robot_io_response.json()
+            robot_r_data = robot_r_response.json()
+            machine_door_status_data = machine_door_status_response.json()
+            if not robot_io_data or not robot_r_data or not robot_io_data['result'] or not robot_r_data['result']:
+                return
+            # 松开到位信号为1 并且 夹紧到位信号为0 == 机械手成功松开物体
+            if robot_io_data['values'][-2] == 1 and robot_io_data['values'][-1] == 0:
+                claw_status = 1
+            # 松开到位信号为0 并且 夹紧到位信号为1 == 机械手成功夹紧物体
+            elif robot_io_data['values'][-2] == 0 and robot_io_data['values'][-1] == 1:
+                claw_status = 2
+            # 机械手上没有物体
+            else:
+                claw_status = 3
+
+            # 机床门开关状态
+            machine_door_status_dict = {"801101": 0, "801102": 0, "801103": 0, "801104": 0, "801105": 0}
+            if machine_door_status_data['values'][2] == 1:
+                machine_door_status_dict["801103"] = 1
+            if machine_door_status_data['values'][12] == 1:
+                machine_door_status_dict["801102"] = 1
+            if machine_door_status_data['values'][22] == 1:
+                machine_door_status_dict["801101"] = 1
+            if machine_door_status_data['values'][32] == 1:
+                machine_door_status_dict["801105"] = 1
+            if machine_door_status_data['values'][42] == 1:
+                machine_door_status_dict["801104"] = 1
+
+            # 取托盘 并且 没有工件类型 == 单独取放托盘
+            if robot_io_data['values'][0] == 0 and robot_r_data['values'][1] == 0:
+                return {"robot_status": 1, "claw_type": robot_r_data['values'][0], "claw_status": claw_status,
+                        "workpiece_type": robot_r_data['values'][1], "door_status": machine_door_status_dict}
+            # 取料 并且 工件类型不等于0 并且 不是刀具托盘 == 单独取放工件
+            elif robot_io_data['values'][0] == 1 and robot_r_data['values'][1] != 0 and robot_r_data['values'][
+                1] != 10000:
+                return {"robot_status": 2, "claw_type": robot_r_data['values'][0], "claw_status": claw_status,
+                        "workpiece_type": robot_r_data['values'][1], "door_status": machine_door_status_dict}
+            # 取托盘 并且 工件类型不等于0 并且 不是刀具托盘 == 取放工件和托盘的整体
+            elif robot_io_data['values'][0] == 0 and robot_r_data['values'][1] != 0 and robot_r_data['values'][
+                1] != 10000:
+                return {"robot_status": 3, "claw_type": robot_r_data['values'][0], "claw_status": claw_status,
+                        "workpiece_type": robot_r_data['values'][1], "door_status": machine_door_status_dict}
+            # 工件类型是刀具托盘类型 == 取放刀具托盘
+            elif robot_r_data['values'][1] == 10000:
+                return {"robot_status": 4, "claw_type": robot_r_data['values'][0], "claw_status": claw_status,
+                        "workpiece_type": robot_r_data['values'][1], "door_status": machine_door_status_dict}
+            else:
+                return {"error": "没有动作"}
+    except Exception as e:
+        logger.error(f"Robot IO and R request Network Error {e}")
+        # print(f"Robot IO request Network Error {e}")
+        return {"error": "从IO和R地址获取信号失败"}
+
+
+def get_robot_data(session):
+    robot_dict = {'task': 'update', 'machine_id': '801100'}
+    robot_url = 'http://10.21.233.25:9080/robot/readAll/10.21.234.45'
+    # if not data or not data['angle'] or data['noStart'] == 1:
+    #     return
+    try:
+        while True:
+            try:
+                response = session.get(robot_url, timeout=5)  # 添加超时设置
+                if response.status_code == 200:
+                    data = response.json()
+                    if not data or not data['angle']:
+                        continue
+
+                    tmp = {'angle': data['angle']}
+                    robot_dict.update(tmp)
+
+                    tmptmp = get_robot_io_r_data(session)
+                    if tmptmp:  # 只有在获取到数据时才更新
+                        robot_dict.update(tmptmp)
+
+                    j = json.dumps(robot_dict, ensure_ascii=False)
+                    print("更新机器人数据：", j)
+                    publish_message(HIGH_FREQ, j)
+
+                time.sleep(0.8)
+
+            except requests.exceptions.RequestException as e:
+                logger.error(f"Robot data request error: {e}")
+                time.sleep(2)  # 发生网络错误时等待更长时间
+
+            except Exception as e:
+                logger.error(f"Robot data processing error: {e}")
+                time.sleep(1)
+
+    except KeyboardInterrupt:
+        logger.info("机器人数据获取进程收到中断信号")
+    finally:
+        # 清理资源
+        session.close()
+        logger.info("机器人数据获取会话已关闭")
+
+
+def get_agv_data(session):
+    agv_dict = {'task': 'update', 'machine_id': '801106'}
+    agv_url = 'http://10.21.233.129:26001/MonitorShare/Read/?device=AGV_1'
+
+    try:
+        while True:
+            try:
+                response = session.get(agv_url, timeout=5)
+                if response.status_code == 200:
+                    data = response.json()
+                    # 导航状态不是运行状态 或者 当前站点数据是NaN
+                    if not data or data['data']['move_status']['value'] != "2" or data['data']['current_station'][
+                        'value'] == 'NaN':
+                        time.sleep(1)
+                        continue
+
+                    tmp = {'current_station': data['data']['current_station']['value'],
+                           'target_id': data['data']['target_id']['value']}
+                    agv_dict.update(tmp)
+                    j = json.dumps(agv_dict, ensure_ascii=False)
+                    print("-----agv小车数据: ", j)
+                    publish_message(HIGH_FREQ, j)
+
+                time.sleep(1)
+
+            except requests.exceptions.RequestException as e:
+                logger.error(f"AGV data request error: {e}")
+                time.sleep(2)  # 发生网络错误时等待更长时间
+
+            except Exception as e:
+                logger.error(f"AGV data processing error: {e}")
+                time.sleep(1)
+
+    except KeyboardInterrupt:
+        logger.info("AGV小车数据获取进程收到中断信号")
+    finally:
+        # 清理资源
+        session.close()
+        logger.info("AGV小车数据获取会话已关闭")
+
+
+def get_stacker_data(session):
+    stacker_dict = {'task': 'update', 'machine_id': '801107'}
+    stacker_url = 'http://10.21.233.129:26001/MonitorShare/Read/?device=STACKER_1'
+
+    try:
+        while True:
+            try:
+                response = session.get(stacker_url, timeout=5)
+                if response.status_code == 200:
+                    data = response.json()
+                    # 动作类型是无动作 或者 目标货架==0(无意义)时退出函数
+                    if (not data or data['data']['ctrl_act']['value'] not in ["1", "2", "3"] or
+                            data['data']['ctrl_tar_rac']['value'] not in ["1", "2", "3"]):
+                        time.sleep(1)
+                        continue
+
+                    tmp = {'ctrl_act': data['data']['ctrl_act']['value'],
+                           'ctrl_tar_rac': data['data']['ctrl_tar_rac']['value'],
+                           'ctrl_tar_col': data['data']['ctrl_tar_col']['value'],
+                           'ctrl_tar_row': data['data']['ctrl_tar_row']['value'],
+                           'ctrl_tar_dep': data['data']['ctrl_tar_dep']['value']}
+                    stacker_dict.update(tmp)
+                    j = json.dumps(stacker_dict, ensure_ascii=False)
+                    print("----立体库数据: ", j)
+                    publish_message(HIGH_FREQ, j)
+
+                time.sleep(1)
+
+            except requests.exceptions.RequestException as e:
+                logger.error(f"Stacker data request error: {e}")
+                time.sleep(2)  # 发生网络错误时等待更长时间
+
+            except Exception as e:
+                logger.error(f"Stacker data processing error: {e}")
+                time.sleep(1)
+
+    except KeyboardInterrupt:
+        logger.info("立体库数据获取进程收到中断信号")
+    finally:
+        # 清理资源
+        session.close()
+        logger.info("立体库数据获取会话已关闭")
 
 
 class HighFreq(Process):
@@ -47,32 +245,8 @@ class HighFreq(Process):
     def __init__(self) -> None:
         super().__init__(daemon=False, name="High Freq")
 
-    # @logger.catch
-    # def run(self):
-    #     """高频数据获取"""
-    #     machines_config = get_conf_file(MACHINE_CONFIG)
-    #     domTree = parse(machines_config)
-    #     rootNode = domTree.documentElement
-    #     machine = rootNode.getElementsByTagName("Machine")
-    #     machine_num = len(machine)
-    #
-    #     connector = RedisConnector()
-    #     logger.info("开始获取高频数据")
-    #     while True:
-    #         for i in range(machine_num):
-    #             machine_id = machine[i].getElementsByTagName("id")[0].childNodes[0].data
-    #             temp_dict = {"task": "update"}
-    #             data = connector.get_data_from_single_machine(machine_id)
-    #             data = HighFreq.__set_axis_bias(machine[i], data)
-    #             data = HighFreq._get_tool_compensation(machine_id, data)
-    #             temp_dict.update(data)
-    #             j = json.dumps(temp_dict, ensure_ascii=False)
-    #             publish_message(HIGH_FREQ, j)
-    #
-    #     logger.info("高频数据获取结束")
-
     @staticmethod
-    def process_machines(machine_index_range, machines):  # TODO：新增
+    def process_machines(machine_index_range, machines):  # TODO：目前将1期三台机床都按照redis获取数据, 实际上需要使用opc获取
         """
         子进程任务：处理指定范围内machine的数据获取与发布
 
@@ -82,44 +256,21 @@ class HighFreq(Process):
             connector: Redis连接器实例
         """
         while True:
-            # connector = RedisConnector()
+            connector = RedisConnector()
             # print("PID:", os.getpid())
             try:
                 for i in range(*machine_index_range):
                     machine_id = machines[i].getElementsByTagName("id")[0].childNodes[0].data
-                    machine_name = get_tag_value(machines[i], ["Static", "machine_name"])
-                    # machine_type = get_tag_value(machines[i], ["Static", "machine_type"])
-                    # timestamp = datetime.datetime.now().strftime("%Y-%m-%d %H:%M:%S.%f")
-                    # print(machine_name)
-                    # temp_dict = {"task": "update", "machine_id": int(machine_id), "machine": str(machine_name),
-                    #          "machine_type": str(machine_type), "time": timestamp}
-                    if machine_name != "robot":
-                        connector = RedisConnector()
-                        tp_dict = {'task': 'update'}
-                        data = connector.get_data_from_single_machine(machine_id)
-                        tp_dict.update(data)
-                        data['status'] = 'shutdown'
-                        j = json.dumps(tp_dict, ensure_ascii=False)
-                        print('发送的数据：', j)
-                        time.sleep(0.7)
-                        publish_message(HIGH_FREQ, j)
-                    # else:
-                    #     robot_dict = {'task': 'update', 'machine_id': '801100'}
-                    #     robot_url = 'http://10.21.233.200:9080/robot/readAll/10.21.234.45'
-                    #     response = session.get(robot_url)
-                    #     if response.status_code == 200:
-                    #         data = response.json()
-                    #         if not data or not data['result']:
-                    #             continue
-                    #         # print("------data: ", data)
-                    #         tmp = {'angle': data['angle']}
-                    #         robot_dict.update(tmp)
-                    #         print('======================', robot_dict)
-                    #         j = json.dumps(robot_dict, ensure_ascii=False)
-                    #         publish_message('robot', j)
-                    #         # print(f'===================成功发送到{machine_name}的redis高频通道中======================')
-                    #         time.sleep(1)
-                    # print(f'===================成功发送到{machine_name }的redis高频通道中======================')
+                    tp_dict = {'task': 'update'}
+                    data = connector.get_data_from_single_machine(machine_id)
+                    tp_dict.update(data)
+                    # print("=============data:", data)
+                    # print('轴偏置之前：', tp_dict)
+                    tp_dict = HighFreq.__set_axis_bias(machines[i], tp_dict)  # 设置轴偏置
+                    # print('轴偏置之后：', tp_dict)
+                    j = json.dumps(tp_dict, ensure_ascii=False)
+                    publish_message(HIGH_FREQ, j)
+                    time.sleep(1)
             except Exception as e:
                 logger.error(f"进程运行出错5秒后重试: {e}")
                 time.sleep(5)
@@ -137,9 +288,29 @@ class HighFreq(Process):
         # connector = RedisConnector()
         logger.info("开始获取高频数据")
 
+        try:
+            # 启动机器人数据获取进程
+            session = requests.Session()
+            robot_process = Process(target=get_robot_data, args=(session,))
+            robot_process.daemon = True
+            robot_process.start()
+            logger.info(f"机器人数据进程已启动，PID: {robot_process.pid}")
+        except Exception as e:
+            logger.error(f"机器人数据获取进程启动失败: {e}")
+
+        try:
+            # 启动agv小车数据获取进程
+            session1 = requests.Session()
+            agv_process = Process(target=get_agv_data, args=(session1,))
+            agv_process.daemon = True
+            agv_process.start()
+            logger.info(f"agv小车数据进程已启动，PID: {agv_process.pid}")
+        except Exception as e:
+            logger.error(f"agv小车数据获取进程启动失败: {e}")
+
         # 确定进程数及每个进程处理的machine数量
         num_processes = min(cpu_count(), machine_num)  # 根据机器数量和CPU核心数确定进程数
-        # print(f'cpu count: {cpu_count()}')
+
         machines_per_process = math.ceil(machine_num / num_processes)  # 计算每个进程处理的机器数量
 
         actual_processes = math.ceil(machine_num / machines_per_process)  # 计算实际需要的进程数，防止因机器数量不足以分配给所有CPU核心而导致的越界问题

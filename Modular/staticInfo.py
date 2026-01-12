@@ -2,14 +2,16 @@ from __future__ import unicode_literals
 
 import json
 import os
-from typing import Dict
+# from typing import Dict
 from xml.dom.minidom import parse
 
 import pandas as pd
+import requests
+
 from lib.Config.config import MACHINE_CONFIG, STATIC_INFO, get_conf_file
-from lib.Interface.mysqlConnector import select_from_single_machine
+# from lib.Interface.mysqlConnector import select_from_single_machine
 from lib.Interface.redis_api import publish_message
-from .lowFreqFresh import TOOL
+from .lowFreqFresh import TOOL, __gen_datetime_interval
 
 # path = os.path.abspath(os.path.dirname(__file__))
 # FILE = os.path.join(path, "backend.xlsx")
@@ -335,6 +337,7 @@ workpiece = {
     )
 }
 
+
 # def UpdMachineTool(tool: str) -> None:
 #     """
 #     4-1 获取刀具信息
@@ -454,9 +457,10 @@ def UpdMachineTool(tool: str) -> None:
         if blade_number:
             detail = f"{detail};刃数: {blade_number}"
     temp_dict["tool_remain"] = str(detail)
-    temp_dict["tool_merchant"] = str("sandvik")
+    # TODO: 最新版 修改完待测试
+    # temp_dict["tool_merchant"] = str("sandvik")
     j = json.dumps(temp_dict, ensure_ascii=False)
-    print("updMachineTool   ",j)
+    print("updMachineTool   ", j)
     publish_message(STATIC_INFO, j)
 
 
@@ -464,24 +468,62 @@ def UpdMachineTool(tool: str) -> None:
 def UpdMachineProduct(product: str, machine_id: str) -> None:
     temp_dict = {}
     temp_dict["task"] = str("update_machine_product")
+
+    # TODO： 获取机床的零件完成数据(固定获取一个月内mes中已完成数的数据)
+    workpiece_finished_number = "0"
+    for i in machine:
+        if i.getElementsByTagName("id")[0].childNodes[0].data == str(machine_id):
+            machine_select = i
+            static = machine_select.getElementsByTagName("Static")[0]
+            machine_name = static.getElementsByTagName("machine_name")[0].childNodes[0].data
+
+            time_interval = "month-5day"
+            start_time, end_time = __gen_datetime_interval(time_interval=time_interval)
+            # WORKPIECE_FINISHED_COUNT = __select_program_count_from_machine(machine_id, start_time, end_time)
+            # print(f"{machine_id}机床完成零件数", WORKPIECE_FINISHED_COUNT)
+
+            url = "http://192.168.25.140:8081/mes-web/zcplanmanagerController/zyfhGxrw11.do"
+            if machine_name == "NHM6300":
+                # 查询字符串参数
+                params = {
+                    "manuCode": "HM6300-L",
+                    "startDate": start_time.strftime("%Y-%m-%d"),
+                    "endDate": end_time.strftime("%Y-%m-%d")
+                }
+            else:
+                params = {
+                    "manuCode": machine_name,
+                    "startDate": start_time.strftime("%Y-%m-%d"),
+                    "endDate": end_time.strftime("%Y-%m-%d")
+                }
+            # print(f"请求的params： ", params)
+            response = requests.get(url, params=params)
+            # print("响应状态码：", response.status_code)
+            # 检查响应状态码
+            if response.status_code == 200:
+                res = response.json()
+                # print(f"请求的机床{machine_id}, 获取的数据为：{res}")
+                if res:
+                    tmp = res[0]['SHULIANG']
+                    workpiece_finished_number = tmp.split("/")[0]
+            break
     if product == "":
         temp_dict["product"] = "暂无"
         temp_dict["product_id"] = "暂无"
-        temp_dict["finished_number"] = 0
+        temp_dict["finished_number"] = workpiece_finished_number
         temp_dict["product_remain"] = "暂无"
     else:
         temp_dict["product"] = product  # 加工零件名称
         # temp_dict["product_id"] = str("484646")  # 加工零件型号
-        # # TODO: 根据零件名称在program表中找到end_time is not null AND 一段时间间隔内的记录 AND name == product的记录数量（成功加工的product零件数量）
         # temp_dict["finished_number"] = str("213")  # 加工零件数
         # temp_dict["product_remain"] = str("保留信息")
-        # temp_dict["product"] = str(workpiece[product]["product"])
+        # 根据零件名称在program表中找到end_time is not null AND 一段时间间隔内的记录 AND name == product的记录数量（成功加工的product零件数量）
         temp_dict["product_id"] = str(workpiece[product]["product_id"])
-        temp_dict["finished_number"] = str(workpiece[product]["finished_number"])
         temp_dict["product_remain"] = str(workpiece[product]["product_remain"])
+        # temp_dict["finished_number"] = str(workpiece[product]["finished_number"])
+        temp_dict["finished_number"] = workpiece_finished_number
     j = json.dumps(temp_dict, ensure_ascii=False)
     print("updMachineProduct   ", j)
-    # print("================machine_id  ", machine_id)
     publish_message(STATIC_INFO, j)
 
 
@@ -592,8 +634,8 @@ def extract_machine_specifications(df):
     )
 
 
-def to_csv():
-    path = 'conf/'
+# def to_csv():
+#     path = 'conf/'
     # # 写入mock_machines.csv
     # df_machine_list = pd.DataFrame({
     #     'machine_list': machine_list,
@@ -685,36 +727,36 @@ def to_csv():
     # MACHINE_STATUS_INV = {v: k for k, v in MACHINE_STATUS.items()}
     # print(MACHINE_STATUS_INV)
     # 给定的数据
-    data = [
-        {
-            "day-4hour": [["243.0", "123.0", "780.0", "398.0", "240.0", "113.0"],
-                          ["670.0", "300.6", "500.0", "300.0", "230.0", "145.0"]],
-            "week-1day": [["243.0", "123.0", "780.0", "398.0", "240.0", "113.0", "124.9"],
-                          ["670.0", "300.0", "500.0", "300.0", "230.0", "145.0", "124.9"]],
-            "month-5day": [["243.0", "123.0", "780.0", "398.0", "240.0", "113.0"],
-                           ["670.0", "300.0", "500.0", "300.0", "230.0", "145.0"]],
-        },
-        {
-            "day-4hour": [["234.0", "123.0", "780.0", "278.0", "240.0", "563.0"],
-                          ["567.0", "300.6", "345.0", "279.0", "230.0", "89.0"]],
-            "week-1day": [["243.0", "123.0", "780.0", "398.63", "240.0", "113.67", "124.9"],
-                          ["346.0", "300.0", "500.0", "764.0", "230.0", "145.0", "124.9"]],
-            "month-5day": [["243.0", "123.0", "349.0", "398.0", "167.0", "196.0"],
-                           ["670.0", "300.0", "279.0", "300.0", "368.0", "198.0"]],
-        },
-    ]
-
-    flat_data = []
-    for entry in data:
-        for day_4hour, week_1day, month_5day in zip(entry['day-4hour'], entry['week-1day'], entry['month-5day']):
-            for i in range(len(day_4hour)):
-                row = {'day-4hour': day_4hour[i],
-                       'week-1day': week_1day[i],
-                       'month-5day': month_5day[i]}
-                flat_data.append(row)
-
-    # 创建DataFrame
-    df = pd.DataFrame(flat_data)
-
-    # 将DataFrame写入CSV文件
-    df.to_csv('mock_Electricity_consumption.csv', index=False)
+    # data = [
+    #     {
+    #         "day-4hour": [["243.0", "123.0", "780.0", "398.0", "240.0", "113.0"],
+    #                       ["670.0", "300.6", "500.0", "300.0", "230.0", "145.0"]],
+    #         "week-1day": [["243.0", "123.0", "780.0", "398.0", "240.0", "113.0", "124.9"],
+    #                       ["670.0", "300.0", "500.0", "300.0", "230.0", "145.0", "124.9"]],
+    #         "month-5day": [["243.0", "123.0", "780.0", "398.0", "240.0", "113.0"],
+    #                        ["670.0", "300.0", "500.0", "300.0", "230.0", "145.0"]],
+    #     },
+    #     {
+    #         "day-4hour": [["234.0", "123.0", "780.0", "278.0", "240.0", "563.0"],
+    #                       ["567.0", "300.6", "345.0", "279.0", "230.0", "89.0"]],
+    #         "week-1day": [["243.0", "123.0", "780.0", "398.63", "240.0", "113.67", "124.9"],
+    #                       ["346.0", "300.0", "500.0", "764.0", "230.0", "145.0", "124.9"]],
+    #         "month-5day": [["243.0", "123.0", "349.0", "398.0", "167.0", "196.0"],
+    #                        ["670.0", "300.0", "279.0", "300.0", "368.0", "198.0"]],
+    #     },
+    # ]
+    #
+    # flat_data = []
+    # for entry in data:
+    #     for day_4hour, week_1day, month_5day in zip(entry['day-4hour'], entry['week-1day'], entry['month-5day']):
+    #         for i in range(len(day_4hour)):
+    #             row = {'day-4hour': day_4hour[i],
+    #                    'week-1day': week_1day[i],
+    #                    'month-5day': month_5day[i]}
+    #             flat_data.append(row)
+    #
+    # # 创建DataFrame
+    # df = pd.DataFrame(flat_data)
+    #
+    # # 将DataFrame写入CSV文件
+    # df.to_csv('mock_Electricity_consumption.csv', index=False)
