@@ -21,6 +21,7 @@ set_machine_use_rate,Modular.lowFreqFresh,UpdMachineUseRate
 ask_for_machine,Modular.lowFreqFresh,UpdMachine
 ask_for_machine_OEE,Modular.lowFreqFresh,UpdMachineOEE
 set_machine_tool_life,Modular.lowFreqFresh,UpdMachineToolLife
+set_machine_online_offline,Modular.lowFreqFresh,UpdMachineOnlineOffline
 set_machine_tool,Modular.staticInfo,UpdMachineTool
 set_machine_product,Modular.staticInfo,UpdMachineProduct
 set_machine_info,Modular.staticInfo,UpdMachineInfo

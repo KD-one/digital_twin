@@ -63,6 +63,15 @@ domTree = parse(machines_config)
 rootNode = domTree.documentElement
 machine = rootNode.getElementsByTagName("Machine")
 
+MACHINE_ID_LIST = []
+for i in machine:
+    m_id = i.getElementsByTagName("id")[0].childNodes[0].data
+    MACHINE_ID_LIST.append(m_id)
+# MACHINE_ID_LIST数组为 排除一期三台机床的剩余机床id
+MACHINE_ID_LIST.remove("801022")
+MACHINE_ID_LIST.remove("801014")
+MACHINE_ID_LIST.remove("801020")
+
 status_mapping = pd.read_csv(os.path.join('conf', 'mock_machine_status_mapping.csv'))
 MACHINE_STATUS = status_mapping.iloc[0].to_dict()
 MACHINE_STATUS_INV = {v: k for k, v in MACHINE_STATUS.items()}
@@ -1576,19 +1585,15 @@ def UpdAllOEE(time_interval: str):
     per_list = []
 
     if __check_time_interval(time_interval=time_interval):
-        machine_num = __get_machine_num()
-        machine_id_list = __get_machine_id_list()
         # start_time, end_time = __gen_datetime_interval(time_interval=time_interval)
         start_time, end_time = __get_workday_time(time_interval)
 
         # print(start_time, end_time)
 
-        for i in range(machine_num):
-            # 排除一期三台机床
-            if machine_id_list[i] in ["801022", "801014", "801020"]:
-                continue
+        # 只计算MACHINE_ID_LIST数组内机床的OEE总和
+        for i in range(len(MACHINE_ID_LIST)):
             OEE_list = _update_machine_OEE(
-                int(machine_id_list[i]),
+                int(MACHINE_ID_LIST[i]),
                 start_time,
                 end_time,
             )
@@ -1703,24 +1708,20 @@ def UpdFinishRate(time_interval: str) -> None:
 
 
 def UpdWholeIndex(time_interval: str) -> None:
-    """2-4 车间总览 - 设备运行状态   【去除合格率】 """
-    temp_dict = {}
-    temp_dict["task"] = str("update_whole_index")
+    """2-4 车间总览 - 设备运行状态 """
+    temp_dict = {"task": str("update_whole_index")}
 
     status_index = ["running", "shutdown", "breakdown", "pausing"]
     machine_status_num = [0, 0, 0, 0]
-    product_finish_number = 0
+    # 离线机床数量
+    offline_machine_num = 0
     if __check_time_interval(time_interval=time_interval):
-        # prog_list = []
         machine_num = __get_machine_num()
-        machine_id_list = __get_machine_id_list()
-        for i in range(machine_num):
-            # 在车间大屏的设备运行状态中，排除一期的三台机床（只显示产线内的5台）
-            if machine_id_list[i] == "801022" or machine_id_list[i] == "801014" or machine_id_list[i] == "801020":
-                continue
+        # 只计算MACHINE_ID_LIST数组内的机床
+        for i in range(len(MACHINE_ID_LIST)):
             start_time, end_time = __gen_datetime_interval(time_interval=time_interval)
             # 设备运行状态为 查询每个机床的log表中最新行的status列数据
-            machine_status = __select_status_from_machine(machine_id_list[i], start_time, end_time)
+            machine_status = __select_status_from_machine(MACHINE_ID_LIST[i], start_time, end_time)
             machine_status = machine_status.replace("(", "")
             machine_status = machine_status.replace(")", "")
             machine_status = machine_status.replace("[", "")
@@ -1746,11 +1747,13 @@ def UpdWholeIndex(time_interval: str) -> None:
             # )
             # if rows:
             #     product_finish_number += int(rows[0][0])
-        product_finish_number, _ = _get_finish_and_planned_number_from_mes(time_interval)
+        # product_finish_number, _ = _get_finish_and_planned_number_from_mes(time_interval)
+        # machine_num是总共的机床数,被减数3是一期三台机床, 在减去在线机床数
+        offline_machine_num = machine_num-3-len(MACHINE_ID_LIST)
 
     temp_dict["time_interval"] = str(time_interval)
     temp_dict["equip_index"] = [status_index, machine_status_num]
-    temp_dict["product"] = product_finish_number
+    temp_dict["product"] = offline_machine_num
     # temp_dict["product"] = sum(prog_list)
 
     # 通过所有机床完成零件数 / 所有机床运行的程序数 = 总完成率
@@ -2126,16 +2129,12 @@ def UpdOEEDaily(time_interval: str, machine_id: int):
 
 def UpdProgTimes(time_interval: str):
     """2-25 更新所有机床累计运行任务数  车间大屏 - 运行任务"""
-    machine_num = __get_machine_num()
-    machine_id_list = __get_machine_id_list()
     start_time, end_time = __gen_datetime_interval(time_interval=time_interval)
     total_prog_number = 0
-    for i in range(machine_num):
-        # 排除一期三台机床
-        if machine_id_list[i] in ["801022", "801014", "801020"]:
-            continue
+    # 只计算MACHINE_ID_LIST数组内的机床
+    for i in range(len(MACHINE_ID_LIST)):
         machine_prog_rank = _update_machine_prog_rank(
-            int(machine_id_list[i]),
+            int(MACHINE_ID_LIST[i]),
             start_time,
             end_time,
         )
@@ -2480,3 +2479,85 @@ def UpdMachineToolLife(machine_id: int):
     print("刀具寿命：", d)
     json_data = json.dumps(d, ensure_ascii=False)
     publish_message(LOW_FREQ, json_data)
+
+
+def UpdMachineOnlineOffline(machine_id: int, status: int):
+    """
+    点击触发
+    机床动态 - 上线/离线按钮
+    离线后不参与全部OEE的计算。不参与车间总览 - 设备运行状态的在线机床中，离线的机床算在离线机床数中。离线机床不参与车间大屏 - 运行任务中
+    """
+    # 要将machine_id的这台机床上线
+    if status == 1:
+        if str(machine_id) not in MACHINE_ID_LIST:
+            MACHINE_ID_LIST.append(str(machine_id))
+    # 要将machine_id的这台机床离线
+    elif status == 0:
+        if str(machine_id) in MACHINE_ID_LIST:
+            MACHINE_ID_LIST.remove(str(machine_id))
+
+    temp_dict = {"task": str("update_machine_online_offline")}
+    m_list = MACHINE_ID_LIST.copy()
+    temp_dict["machine_id_list"] = m_list
+    j = json.dumps(temp_dict, ensure_ascii=False)
+    publish_message(LOW_FREQ, j)
+
+    # 如果刷新频率快，则离线后的逻辑不用在这个函数里写，因为更改完MACHINE_ID_LIST全局数组后，那些依赖于数组的任务再次执行时都会因为全局数组的更新而更新
+    # temp_dict = {}
+    # dict_list = [0, 0, 0, 0]
+    # status_list = ["running", "breakdown", "pausing", "shutdown"]
+    # per_list = []
+    #
+    # if __check_time_interval(time_interval=time_interval):
+    #     # start_time, end_time = __gen_datetime_interval(time_interval=time_interval)
+    #     start_time, end_time = __get_workday_time(time_interval)
+    #
+    #     # print(start_time, end_time)
+    #
+    #     # 只计算MACHINE_ID_LIST数组内机床的OEE总和
+    #     for i in range(len(MACHINE_ID_LIST)):
+    #         OEE_list = _update_machine_OEE(
+    #             int(MACHINE_ID_LIST[i]),
+    #             start_time,
+    #             end_time,
+    #         )
+    #         # print("OEE_list: ", OEE_list)
+    #         if OEE_list is None:
+    #             return None
+    #
+    #         for j in range(len(status_list)):
+    #             dict_list[j] += OEE_list[MACHINE_STATUS[status_list[j]]][0]
+    #
+    #     print("dict_list: ", dict_list)
+    #
+    #     per_list = [str(round(x / sum(dict_list), 2)) for x in dict_list]
+    #
+    #     # 7-1 防止per_list列表总和小于1
+    #     per_list_int = [float(x) for x in per_list]
+    #     if sum(per_list_int) < 1:
+    #         difference = 1 - sum(per_list_int)
+    #         # 如果总和少于1，则将缺少的部分填充到running状态中，使其的总和保证 = 1
+    #         per_list[0] = str(float(per_list[0]) + difference)
+    #
+    #     # 防止per_list列表总和大于1
+    #     if sum(per_list_int) > 1:
+    #         difference = sum(per_list_int) - 1
+    #         # 如果总和大于1，则将多余的部分从pausing状态中删除，使其的总和保证 = 1
+    #         per_list[2] = str(float(per_list[2]) - difference)
+    #
+    #     # 7-2 防止出现有些状态的百分比大于100，有些百分比小于0
+    #     for per in per_list:
+    #         if float(per) > 1 or float(per) < 0:
+    #             per_list = ["0.8", "0.0", "0.2", "0.0"]
+    #             break
+    #
+    # temp_dict["task"] = str("update_machine_online_offline")
+    # temp_dict["time_interval"] = str(time_interval)
+    # if sum(dict_list) != 0:
+    #     temp_dict["pie_list"] = [status_list, per_list]
+    #     j = json.dumps(temp_dict, ensure_ascii=False)
+    # else:
+    #     temp_dict["pie_list"] = "时间间隔不正确, 请保证时间间隔是day-4hour, week-1day, month-5day之一"
+    #     j = json.dumps(temp_dict, ensure_ascii=False)
+    # print("更新上下线后的机床OEE：", j)
+    # publish_message(LOW_FREQ, j)
