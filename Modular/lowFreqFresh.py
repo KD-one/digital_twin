@@ -1631,7 +1631,8 @@ def UpdAllOEE(time_interval: str):
         temp_dict["pie_list"] = [status_list, per_list]
         j = json.dumps(temp_dict, ensure_ascii=False)
     else:
-        temp_dict["pie_list"] = "时间间隔不正确, 请保证时间间隔是day-4hour, week-1day, month-5day之一"
+        logger.error("更新所有机床OEE失败：时间间隔不正确, 请保证时间间隔是day-4hour, week-1day, month-5day之一")
+        temp_dict["pie_list"] = []
         j = json.dumps(temp_dict, ensure_ascii=False)
     # print("更新所有机床OEE：", j)
     publish_message(LOW_FREQ, j)
@@ -1794,9 +1795,7 @@ def UpdEnv(time_interval: str) -> None:
         temp_dict["total_electricity_consumption"] = total_electricity_consumption
         j = json.dumps(temp_dict, ensure_ascii=False)
     except Exception as e:
-        # logger.error("时间间隔不正确, 请保证时间间隔是day-4hour,week-1day,month-5day之一")
         logger.error(e)
-        # print("时间间隔不正确, 请保证时间间隔是day-4hour,week-1day,month-5day之一")
         print(e)
         temp_dict["humidity"] = ["0.98", "0.25", "0.68", "0.67", "0.97", "0.39"]
         temp_dict["temperature"] = ["23.9", "32.7", "12.6", "14.7", "22.9", "10.8"]
@@ -1870,7 +1869,10 @@ def UpdProduct(time_interval: str) -> None:
         # temp_dict["product_planned_finish_number"] = 66
         j = json.dumps(temp_dict, ensure_ascii=False)
     except KeyError:
-        temp_dict["product"] = "时间间隔不正确, 请保证时间间隔是day-4hour,week-1day,month-5day之一"
+        logger.error("时间间隔不正确, 请保证时间间隔是day-4hour,week-1day,month-5day之一")
+        temp_dict["time_interval"] = str(time_interval)
+        temp_dict["product_finish_number"] = 0
+        temp_dict["product_planned_finish_number"] = 0
         j = json.dumps(temp_dict, ensure_ascii=False)
     # print("已完成数和计划完成数： ", product_finish_number, product_planned_finish_number)
     publish_message(LOW_FREQ, j)
@@ -2036,7 +2038,8 @@ def UpdMachineEnergy(time_interval: str) -> None:
         temp_dict["energy_rank"] = [["H6000", "H8000", "NHM6300"], [89, 86, 90]]
         j = json.dumps(temp_dict, ensure_ascii=False)
     except KeyError:
-        temp_dict["energy_rank"] = "时间间隔不正确, 请保证时间间隔是day-4hour,week-1day,month-5day之一"
+        logger.error("时间间隔不正确, 请保证时间间隔是day-4hour,week-1day,month-5day之一")
+        temp_dict["energy_rank"] = []
         j = json.dumps(temp_dict, ensure_ascii=False)
     publish_message(LOW_FREQ, j)
 
@@ -2053,7 +2056,8 @@ def UpdEnergyPartion(time_interval: str) -> None:
         temp_dict["energy_partion"] = {'running': 32, 'shutdown': 23, 'breakdown': 2, 'pausing': 43}
         j = json.dumps(temp_dict, ensure_ascii=False)
     except KeyError:
-        temp_dict["energy_partion"] = "时间间隔不正确, 请保证时间间隔是day-4hour,week-1day,month-5day之一"
+        logger.error("时间间隔不正确, 请保证时间间隔是day-4hour,week-1day,month-5day之一")
+        temp_dict["energy_partion"] = {}
         j = json.dumps(temp_dict, ensure_ascii=False)
     publish_message(LOW_FREQ, j)
 
@@ -2073,7 +2077,8 @@ def UpdEnergyPartionMachine(time_interval: str, machine_id: int) -> None:
         temp_dict["energy_partion"] = {'running': 32, 'shutdown': 23, 'breakdown': 2, 'pausing': 43}
         j = json.dumps(temp_dict, ensure_ascii=False)
     except KeyError:
-        temp_dict["energy_partion"] = "时间间隔不正确, 请保证时间间隔是day-4hour,week-1day,month-5day之一"
+        logger.error("时间间隔不正确, 请保证时间间隔是day-4hour,week-1day,month-5day之一")
+        temp_dict["energy_partion"] = {}
         j = json.dumps(temp_dict, ensure_ascii=False)
     publish_message(LOW_FREQ, j)
 
@@ -2091,7 +2096,8 @@ def UpdCarbonMachine(time_interval: str, machine_id: int) -> None:
         temp_dict["carbon_per_money"] = ["200.0", "100.0", "200.0", "343.0", "250.0", "112.0"]
         j = json.dumps(temp_dict, ensure_ascii=False)
     except KeyError:
-        temp_dict["carbon_emission"] = "时间间隔不正确, 请保证时间间隔是day-4hour,week-1day,month-5day之一"
+        logger.error("时间间隔不正确, 请保证时间间隔是day-4hour,week-1day,month-5day之一")
+        temp_dict["carbon_emission"] = []
         j = json.dumps(temp_dict, ensure_ascii=False)
     # print("carbon_emissions: ", carbon_emissions)
     # print("carbon_per_money: ", carbon_per_money)
@@ -2119,7 +2125,8 @@ def UpdOEEDaily(time_interval: str, machine_id: int):
         temp_dict["OEE_daily"] = OEE_final
         j = json.dumps(temp_dict, ensure_ascii=False)
     except KeyError:
-        temp_dict["OEE_daily"] = "时间间隔不正确, 请保证时间间隔是day-4hour,week-1day,month-5day之一"
+        logger.error("时间间隔不正确, 请保证时间间隔是day-4hour,week-1day,month-5day之一")
+        temp_dict["OEE_daily"] = {}
         j = json.dumps(temp_dict, ensure_ascii=False)
     # print(f"更新设备分时OEE: ", j)
     publish_message(LOW_FREQ, j)
@@ -2151,7 +2158,8 @@ def UpdProgTimes(time_interval: str):
         temp_dict["times"] = str(total_prog_number)
         j = json.dumps(temp_dict, ensure_ascii=False)
     except KeyError:
-        temp_dict["times"] = "时间间隔不正确, 请保证时间间隔是day-4hour,week-1day,month-5day之一"
+        logger.error("时间间隔不正确, 请保证时间间隔是day-4hour,week-1day,month-5day之一")
+        temp_dict["times"] = 0
         j = json.dumps(temp_dict, ensure_ascii=False)
     publish_message(LOW_FREQ, j)
 
@@ -2195,8 +2203,8 @@ def UpdMachineUseRate(time_interval: str, machine_id: int):
     try:
         temp_dict["time_interval"] = str(time_interval)
     except KeyError:
-        temp_dict["times"] = "时间间隔不正确, 请保证时间间隔是day-4hour,week-1day,month-5day之一"
-    print(f"设备有效运行率：  ", temp_dict)
+        logger.error("时间间隔不正确, 请保证时间间隔是day-4hour,week-1day,month-5day之一")
+    # print(f"设备有效运行率：  ", temp_dict)
     publish_message(LOW_FREQ, json.dumps(temp_dict, ensure_ascii=False))
 
 
@@ -2253,7 +2261,8 @@ def UpdMachineOEE(UUID: str, machine_id: int, time_interval: str):
         temp_dict["pie_list"] = [status_list, per_list]
         j = json.dumps(temp_dict, ensure_ascii=False)
     except KeyError:
-        temp_dict["pie_list"] = "时间间隔不正确, 请保证时间间隔是day-4hour,week-1day,month-5day之一"
+        logger.error("时间间隔不正确, 请保证时间间隔是day-4hour,week-1day,month-5day之一")
+        temp_dict["pie_list"] = []
         j = json.dumps(temp_dict, ensure_ascii=False)
     print("更新单个机床OEE: ", j)
     publish_message(LOW_FREQ, j)
@@ -2387,12 +2396,6 @@ def UpdMachine(UUID: str, machine_id: int):
             except:
                 print(f"》》》》》》》》》》》》》》》》》》》》》》》》》》{machine_name}的redis连接出错")
                 return
-            # temp_dict["product"] = str(product_list[random.randint(0, 2)])
-            # temp_dict["product_id"] = str(product_id_list[random.randint(0, 2)])
-            # temp_dict["running_program"] = str("0002.SPF")
-            # temp_dict["tool"] = str("80")
-            # temp_dict["fault_code"] = "404"
-            # temp_dict["fault_information"] = "机床未连接"
             name_data = data['name']
             if name_data is None:
                 name_data = OLD_DATA
@@ -2499,6 +2502,7 @@ def UpdMachineOnlineOffline(machine_id: int, status: int):
     temp_dict = {"task": str("update_machine_online_offline")}
     m_list = MACHINE_ID_LIST.copy()
     temp_dict["machine_id_list"] = m_list
+    print("更新机床上线/下线：", temp_dict)
     j = json.dumps(temp_dict, ensure_ascii=False)
     publish_message(LOW_FREQ, j)
 

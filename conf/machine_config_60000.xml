@@ -296,7 +296,7 @@
         <Static>
             <machine_id>801102</machine_id>
             <text_id>801102</text_id>
-            <machine_name>VNL125HK</machine_name>
+            <machine_name>VNL125HK-1</machine_name>
             <machine_type>VNL125HK立式车床</machine_type>
             <machine_nc>Fanuc-840D</machine_nc>
             <machine_merchant>DOOSAN</machine_merchant>
@@ -355,7 +355,7 @@
         <Static>
             <machine_id>801103</machine_id>
             <text_id>801103</text_id>
-            <machine_name>VNL125HK</machine_name>
+            <machine_name>VNL125HK-2</machine_name>
             <machine_type>VNL125HK立式车床</machine_type>
             <machine_nc>Fanuc-840D</machine_nc>
             <machine_merchant>DOOSAN</machine_merchant>
@@ -414,7 +414,7 @@
         <Static>
             <machine_id>801104</machine_id>
             <text_id>801104</text_id>
-            <machine_name>TK6513</machine_name>
+            <machine_name>TK6513-1</machine_name>
             <machine_type>TK6513镗床</machine_type>
             <machine_nc>Fanuc-840D</machine_nc>
             <machine_merchant>DOOSAN</machine_merchant>
@@ -473,7 +473,7 @@
         <Static>
             <machine_id>801105</machine_id>
             <text_id>801105</text_id>
-            <machine_name>TK6513</machine_name>
+            <machine_name>TK6513-2</machine_name>
             <machine_type>TK6513镗床</machine_type>
             <machine_nc>Fanuc-840D</machine_nc>
             <machine_merchant>DOOSAN</machine_merchant>
