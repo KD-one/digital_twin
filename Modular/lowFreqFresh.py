@@ -1908,7 +1908,7 @@ def UpdProgRank(time_interval: str, machine_id: int):
         temp_dict["programm_rank"] = [prog_list, run_time_list]
         j = json.dumps(temp_dict, ensure_ascii=False)
     else:
-        temp_dict["programm_rank"] = "该时间段内没有运行过程序!"
+        temp_dict["programm_rank"] = []
         j = json.dumps(temp_dict, ensure_ascii=False)
     # print("程序排名： ", j)
     publish_message(LOW_FREQ, j)
@@ -1940,7 +1940,7 @@ def UpdToolRank(time_interval: str, machine_id: int):
         temp_dict["tool_rank"] = [prog_list, run_time_list]
         j = json.dumps(temp_dict, ensure_ascii=False)
     else:
-        temp_dict["tool_rank"] = "该时间段内没有使用过刀具!"
+        temp_dict["tool_rank"] = []
         j = json.dumps(temp_dict, ensure_ascii=False)
     # print("刀具排名： ", j)
     publish_message(LOW_FREQ, j)
