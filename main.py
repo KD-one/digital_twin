@@ -8,8 +8,9 @@ from typing import Any, Dict, List
 import psutil
 from lib.Interface.logger import init
 from loguru import logger
-from Structured.highFreq import HighFreq
+# from Structured.highFreq import HighFreq
 from Structured.offlineServer import OfflineServer
+from Modular.lowFreqFresh import start_alarm_listeners
 
 # from Modular.staticInfo import to_csv
 
@@ -138,5 +139,7 @@ if __name__ == "__main__":
     process_manager.registry(target=OfflineServer, args={})
 
     process_manager.start()
+
+    start_alarm_listeners()
 
     process_manager.checkout_alive()

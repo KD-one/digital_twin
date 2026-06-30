@@ -1,6 +1,8 @@
 from __future__ import unicode_literals
 
 import json
+import threading
+
 from loguru import logger
 import os
 import time
@@ -14,7 +16,7 @@ import requests
 from lib.Config.config import LOW_FREQ, MACHINE_CONFIG, get_conf_file
 from lib.Interface.mysqlConnector import (select_from_single_machine,
                                           select_single_machine_with_raw)
-from lib.Interface.redis_api import publish_message
+from lib.Interface.redis_api import publish_message, subscribe_channel
 from lib.Interface.redisConnector import RedisConnector
 from lib.utils import date_format, reduce_program_name, get_tag_value
 
@@ -1575,12 +1577,134 @@ def _get_daily_carbon_emissions_data_from_single_machine(machine_id, time_interv
         return []
 
 
+class AlarmListener(threading.Thread):
+    """
+    机床报警监听器
+    为每台机床创建独立的订阅线程，监听其报警通道
+    """
+
+    def __init__(self, machine_id: str, machine_name: str, channel: str):
+        super().__init__(daemon=True)
+        self.machine_id = machine_id
+        self.machine_name = machine_name
+        self.channel = channel
+        self.running = True
+        self.name = f"AlarmListener_{machine_id}"
+
+    def run(self):
+        """运行监听线程"""
+        # logger.info(f"机床 {self.machine_id} 报警监听器启动，订阅通道: {self.channel}")
+
+        while self.running:
+            try:
+                sub = subscribe_channel(channel=self.channel)
+                logger.info(f"机床 {self.machine_id} 成功订阅通道 {self.channel}")
+
+                while self.running:
+                    try:
+                        item = sub.parse_response()
+                        if item and len(item) >= 3 and item[0] == "message":
+                            message_data = item[2]
+                            self._process_alarm_message(message_data)
+                    except Exception as e:
+                        logger.error(f"机床 {self.machine_id} 解析报警消息失败: {e}")
+                        time.sleep(1)
+                        break
+
+            except Exception as e:
+                logger.error(f"机床 {self.machine_id} 订阅通道失败: {e}，5秒后重试...")
+                time.sleep(5)
+
+    def _process_alarm_message(self, message_str: str):
+        """
+        处理接收到的报警消息
+        :param message_str: 消息字符串
+        """
+        try:
+            data = json.loads(message_str)
+            # logger.info(f"机床 {self.machine_id} 收到报警消息: {data}")
+
+            task = data.get("task", "")
+            message_type = data.get("message", "")
+            alarm_data = data.get("data", {})
+
+            if task == "warning_data" and message_type == "warning start":
+                timestamps = alarm_data.get("timestamps", "")
+                tools = alarm_data.get("tools", "")
+
+                forward_message = {
+                    "task": "warning_data",
+                    "machine_id": str(self.machine_id),
+                    "machine_name": str(self.machine_name),
+                    "message": str(message_type),
+                    "data": {
+                        "timestamps": str(timestamps),
+                        "tools": str(tools)
+                    }
+                }
+
+                json_message = json.dumps(forward_message, ensure_ascii=False)
+                publish_message(LOW_FREQ, json_message)
+                logger.info(f"已转发机床 {self.machine_id} 的报警消息到 {LOW_FREQ} 通道")
+
+        except Exception as e:
+            logger.error(f"机床 {self.machine_id} 处理报警消息失败: {e}, 原始消息: {message_str}")
+
+    def stop(self):
+        """停止监听"""
+        self.running = False
+        logger.info(f"机床 {self.machine_id} 报警监听器停止")
+
+
+# 存放机床的监控实例
+alarm_listeners = []
+
+
+def start_alarm_listeners():
+    """
+    启动所有机床的报警监听器
+    此函数应在程序启动时调用
+    """
+    global alarm_listeners
+
+    logger.info("开始启动机床报警监听器...")
+
+    machine_id_list = __get_machine_id_list()
+    machine_name_list = __get_machine_name_list()
+
+    for i in range(len(machine_id_list)):
+        listener = AlarmListener(machine_id_list[i], machine_name_list[i], LOW_FREQ)
+        listener.start()
+        alarm_listeners.append(listener)
+        logger.info(f"已启动机床 {machine_id_list[i]} 的报警监听器")
+
+    logger.info(f"共启动 {len(alarm_listeners)} 个报警监听器")
+
+
+def stop_alarm_listeners():
+    """
+    停止所有机床的报警监听器
+    此函数应在程序退出时调用
+    """
+    global alarm_listeners
+
+    logger.info("正在停止所有机床报警监听器...")
+
+    for listener in alarm_listeners:
+        listener.stop()
+
+    for listener in alarm_listeners:
+        listener.join(timeout=2)
+
+    alarm_listeners.clear()
+    logger.info("所有机床报警监听器已停止")
+
+
 def UpdAllOEE(time_interval: str):
     """2-1 更新所有机床的OEE    车间总览 - 设备有效运行率； 车间大屏 - 右上角的设备有效运行率"""
 
     temp_dict = {}
     dict_list = [0, 0, 0, 0]
-    # TODO： 6-17 将shutdown的位置放到最后（原来：["running", "shutdown", "breakdown", "pausing"]）
     status_list = ["running", "breakdown", "pausing", "shutdown"]
     per_list = []
 
@@ -1683,7 +1807,7 @@ def UpdFinishRate(time_interval: str) -> None:
     #         start_time, end_time = __gen_datetime_interval(time_interval=time_interval)
     #         finish_rate = 0
     #         run_number = _update_machine_finish_number(machine_id_list[i], start_time, end_time)
-    #         # TODO: 修改完成率逻辑(完成零件数 除 运行程序数或执行任务数)，待验证
+    #         # 修改完成率逻辑(完成零件数 除 运行程序数或执行任务数)，待验证
     #         rows = select_from_single_machine(
     #             machine_index=machine_id_list[i],
     #             table_name="program",
@@ -1860,8 +1984,6 @@ def UpdProduct(time_interval: str) -> None:
     temp_dict = {}
     temp_dict["task"] = str("update_product")
     try:
-        # TODO： update 添加product_planned_finish_number 删除product  product_id  product_good_rate   并且修改 已完成数 和 计划完成数
-        #  的处理逻辑
         temp_dict["time_interval"] = str(time_interval)
         # temp_dict["product_finish_number"] = 33
         temp_dict["product_finish_number"] = product_finish_number
