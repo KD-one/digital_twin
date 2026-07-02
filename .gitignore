@@ -1,0 +1,55 @@
+# =========================
+# 1. 日志与数据库文件 (Logs & Databases)
+# =========================
+logs/
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+
+*.sqlite3
+*.db
+
+# =========================
+# 2. 依赖与包管理目录 (Dependencies)
+# =========================
+# 注意：千万不要把依赖包提交到 Git，否则仓库会极其臃肿！
+node_modules/
+vendor/
+venv/
+env/
+.idea/
+.vscode/
+
+# =========================
+# 3. 编译与构建产物 (Build Outputs)
+# =========================
+dist/
+build/
+target/
+*.class
+*.pyc
+*.exe
+__pycache__/
+
+# =========================
+# 4. 操作系统生成的临时文件 (OS Files)
+# =========================
+# macOS
+.DS_Store
+.AppleDouble
+.LSOverride
+
+# Windows
+Thumbs.db
+ehthumbs.db
+Desktop.ini
+
+# =========================
+# 5. 环境变量与敏感配置 (Environment Variables)
+# =========================
+# 包含密码、API Key 的文件绝对不能上传
+.env
+.env.local
+.env.*.local
+config.local.*
