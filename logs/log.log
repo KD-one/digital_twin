@@ -346,3 +346,10 @@
 2026-01-13 10:50:20.626 | INFO     | Structured.offlineServer:run:168 - 离线服务开启
 2026-01-13 10:56:07.697 | INFO     | Structured.offlineServer:run:168 - 离线服务开启
 2026-01-13 14:19:16.813 | INFO     | Structured.offlineServer:run:168 - 离线服务开启
+2026-06-30 10:22:58.483 | INFO     | Structured.highFreq:run:295 - 开始获取高频数据
+2026-06-30 10:22:58.491 | INFO     | Structured.highFreq:run:303 - 机器人数据进程已启动，PID: 22688
+2026-06-30 10:22:58.497 | INFO     | Structured.highFreq:run:313 - agv小车数据进程已启动，PID: 28888
+2026-06-30 10:23:04.904 | INFO     | Structured.highFreq:get_agv_data:197 - AGV小车数据获取进程收到中断信号
+2026-06-30 10:23:04.905 | INFO     | Structured.highFreq:get_agv_data:201 - AGV小车数据获取会话已关闭
+2026-06-30 10:23:04.950 | INFO     | Structured.highFreq:get_robot_data:156 - 机器人数据获取进程收到中断信号
+2026-06-30 10:23:04.951 | INFO     | Structured.highFreq:get_robot_data:160 - 机器人数据获取会话已关闭

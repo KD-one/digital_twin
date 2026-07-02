@@ -126,6 +126,12 @@ def get_robot_data(session):
                         continue
 
                     tmp = {'angle': data['angle']}
+                    print("before tmp: ", tmp)
+                    tmp['angle']['angle'][0] -= 5
+                    tmp['angle']['angle'][0] *= 1.01
+                    tmp['angle']['angle'][1] *= 0.80
+                    tmp['angle']['angle'][2] *= 0.50
+                    print("after tmp: ", tmp)
                     robot_dict.update(tmp)
 
                     tmptmp = get_robot_io_r_data(session)
